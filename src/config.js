@@ -1,7 +1,7 @@
 // Address of your deployed server (see README).
-export const API_URL = 'https://your-server.example.com';
+export const API_URL = 'https://psm-app-g2eu.onrender.com';
 // Where business owners go to change plan (your website or WhatsApp link).
-export const UPGRADE_URL = 'https://your-website.example.com/pricing';
+export const UPGRADE_URL = 'https://psm-app-g2eu.onrender.com/dashboard';
 // RevenueCat public SDK keys for Personal Plus (revenuecat.com).
 export const RC_KEYS = { ios: '', android: '' };
 

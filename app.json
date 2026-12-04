@@ -37,11 +37,6 @@
           ]
         }
       ]
-    ],
-    "extra": {
-      "eas": {
-        "projectId": "RUN-eas-init-TO-FILL-THIS"
-      }
-    }
+    ]
   }
 }
