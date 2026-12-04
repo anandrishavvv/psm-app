@@ -1,0 +1,422 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { View, Text, TouchableOpacity, FlatList, Linking, Alert, Modal, ScrollView, Switch, Platform, SafeAreaView, Share } from 'react-native';
+import * as Notifications from 'expo-notifications';
+import * as Device from 'expo-device';
+import Constants from 'expo-constants';
+import { api } from './api';
+import { CHANNELS, STATUSES, LANGS, UPGRADE_URL, API_URL } from './config';
+import { C, s, Btn, Chip, Field, WhenPicker, fmt } from './ui';
+import EventsTab from './EventsTab';
+import DeleteAccount from './DeleteAccount';
+import { isDemo } from './demo';
+
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
+});
+
+async function registerPush() {
+  if (isDemo() || !Device.isDevice) return;
+  const p = await Notifications.requestPermissionsAsync();
+  if (!p.granted) return;
+  if (Platform.OS === 'android')
+    await Notifications.setNotificationChannelAsync('default', { name: 'default', importance: Notifications.AndroidImportance.MAX });
+  const t = await Notifications.getExpoPushTokenAsync({ projectId: Constants.expoConfig?.extra?.eas?.projectId });
+  await api('/push-token', 'POST', { token: t.data });
+}
+
+// What each role sees. Owner: everything. Manager: no business info or plan. Worker: only their own clients.
+const TABS = {
+  owner: ['Clients', 'Bookings', 'Vault', 'Events', 'More'],
+  manager: ['Clients', 'Bookings', 'Vault', 'Events', 'More'],
+  receptionist: ['Clients', 'Bookings', 'Events', 'More'],
+  worker: ['Clients', 'Bookings', 'Events', 'More'],
+  marketing: ['Vault', 'Events', 'More'],
+  viewer: ['Clients', 'Bookings', 'Events', 'More'], // read-only
+};
+export const ROLE_LABEL = { owner: 'Owner', manager: 'Manager', receptionist: 'Receptionist', worker: 'Worker', marketing: 'Marketing', viewer: 'Viewer (read-only)' };
+const ROLE_HELP = {
+  manager: 'Everything except billing, business info and managers.',
+  receptionist: 'All clients and bookings; assigns clients to the team.',
+  worker: 'Only the clients assigned to them.',
+  marketing: 'Vault and events only. No client data.',
+  viewer: 'Can look at clients and bookings, cannot change anything.',
+};
+const CAN_MANAGE_VAULT = ['owner', 'manager', 'marketing'];
+const CAN_ASSIGN = ['owner', 'manager', 'receptionist'];
+
+export default function Business({ me, refresh, onSignOut }) {
+  const [tab, setTab] = useState(TABS[me.role][0]);
+  const manage = CAN_MANAGE_VAULT.includes(me.role);
+  useEffect(() => { registerPush().catch(() => {}); }, []);
+  return (
+    <View style={s.body}>
+      <View style={s.tabs}>
+        {TABS[me.role].map((t) => (
+          <TouchableOpacity key={t} onPress={() => setTab(t)} style={[s.tab, { paddingHorizontal: 2 }, tab === t && s.tabOn]}>
+            <Text style={{ color: tab === t ? C.ink : C.mute, fontWeight: '600', fontSize: 13 }}>{t}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+      {tab === 'Clients' && <ClientsTab me={me} />}
+      {tab === 'Bookings' && <BookingsTab ro={me.role === 'viewer'} />}
+      {tab === 'Vault' && <VaultTab />}
+      {tab === 'Events' && <EventsTab me={me} lang={LANGS[0]} onLocked={() => {}} manage={manage} />}
+      {tab === 'More' && <MoreTab me={me} refresh={refresh} onSignOut={onSignOut} />}
+    </View>
+  );
+}
+
+/* ---------------- Clients ---------------- */
+function ClientsTab({ me }) {
+  const [clients, setClients] = useState([]);
+  const [q, setQ] = useState('');
+  const [edit, setEdit] = useState(null);
+  const load = useCallback(() => api('/clients').then(setClients).catch(() => {}), []);
+  useEffect(() => { load(); const t = setInterval(load, 15000); return () => clearInterval(t); }, []);
+  const [found, setFound] = useState(null);
+  useEffect(() => {
+    if (!q.trim()) { setFound(null); return; }
+    const t = setTimeout(() => api(`/search?q=${encodeURIComponent(q.trim())}`).then(setFound).catch(() => setFound(null)), 350);
+    return () => clearTimeout(t);
+  }, [q]);
+  const shown = found ?? clients;
+  const add = async () => {
+    const r = await api('/clients', 'POST', { name: 'New client' });
+    await load();
+    setEdit({ id: r.id, name: 'New client', status: 'New', source: 'manual' });
+  };
+  return (
+    <View style={{ flex: 1 }}>
+      <View style={{ flexDirection: 'row', padding: 12, gap: 8 }}>
+        <Field style={{ flex: 1, marginBottom: 0 }} placeholder={me.features.chatSearch ? 'Search names, phone, or what they asked' : 'Search name, phone, tag'} value={q} onChangeText={setQ} />
+        {me.role !== 'viewer' && <Btn t="Add" onPress={add} style={{ marginTop: 0 }} />}
+      </View>
+      <FlatList
+        data={shown}
+        keyExtractor={(c) => String(c.id)}
+        onRefresh={load}
+        refreshing={false}
+        ListEmptyComponent={<Text style={[s.sub, { padding: 20 }]}>{me.role === 'worker' ? 'No clients are assigned to you yet.' : 'No clients yet. People who book from the app or message you on WhatsApp, Messenger or Instagram appear here.'}</Text>}
+        renderItem={({ item: c }) => (
+          <TouchableOpacity style={s.row} onPress={() => setEdit(clients.find((x) => x.id === c.id) || c)}>
+            <View style={{ flex: 1 }}>
+              <Text style={s.rowName}>{c.name}</Text>
+              <Text style={s.rowSub} numberOfLines={1}>{c.source} · {c.snippet || c.last_message || c.phone || 'No messages yet'}</Text>
+            </View>
+            <Text style={[s.badge, c.status === 'Needs human' && { backgroundColor: '#F8C9C4' }]}>{c.status}</Text>
+          </TouchableOpacity>
+        )}
+      />
+      {edit && <ClientModal c={edit} role={me.role} onClose={() => { setEdit(null); load(); }} />}
+    </View>
+  );
+}
+
+function ClientModal({ c, role, onClose }) {
+  const ro = role === 'viewer';
+  const canAssign = CAN_ASSIGN.includes(role);
+  const canDelete = role === 'owner' || role === 'manager';
+  const [d, setD] = useState(c);
+  const [msgs, setMsgs] = useState([]);
+  const [team, setTeam] = useState([]);
+  const [reply, setReply] = useState('');
+  const [title, setTitle] = useState('');
+  const [when, setWhen] = useState(0);
+  const set = (k, v) => setD((x) => ({ ...x, [k]: v }));
+  const loadMsgs = () => api(`/clients/${c.id}/messages`).then(setMsgs).catch(() => {});
+  useEffect(() => { loadMsgs(); if (canAssign) api('/team').then(setTeam).catch(() => {}); }, []);
+
+  const open = (ch) => {
+    if (!d[ch.key]) return Alert.alert(`Add a ${ch.label} ${ch.num ? 'number' : 'username'} first`);
+    Linking.openURL(ch.url(d[ch.key])).catch(() => Alert.alert(`${ch.label} isn't installed`));
+  };
+  const save = async () => { await api(`/clients/${c.id}`, 'PUT', d).catch((e) => Alert.alert(e.message)); onClose(); };
+  const send = async () => {
+    try { await api(`/clients/${c.id}/send`, 'POST', { text: reply }); setReply(''); loadMsgs(); } catch (e) { Alert.alert(e.message); }
+  };
+  const remind = async (days) => {
+    const t = new Date(); t.setDate(t.getDate() + days); t.setHours(10, 0, 0, 0);
+    await api('/bookings', 'POST', { client_id: c.id, kind: 'followup', title: 'Follow up', at: t.getTime() });
+    Alert.alert('Reminder set', fmt(t.getTime()));
+  };
+  const book = async () => {
+    await api('/bookings', 'POST', { client_id: c.id, kind: 'booking', title: title || 'Booking', at: when });
+    setTitle(''); set('status', 'Booked');
+    Alert.alert('Booking added', fmt(when));
+  };
+  const del = () => Alert.alert('Delete client?', d.name, [{ text: 'Keep' }, { text: 'Delete', style: 'destructive', onPress: async () => { await api(`/clients/${c.id}`, 'DELETE'); onClose(); } }]);
+
+  return (
+    <Modal animationType="slide" onRequestClose={onClose}>
+      <SafeAreaView style={s.root}>
+        <ScrollView style={s.body} contentContainerStyle={{ padding: 16 }} keyboardShouldPersistTaps="handled">
+          {ro && <Text style={s.sub}>View only. Your role can look but not change.</Text>}
+          <Field autoCapitalize="words" editable={!ro} style={{ fontSize: 22, fontWeight: '700' }} value={d.name} onChangeText={(v) => set('name', v)} />
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+            {STATUSES.map((st) => <Chip key={st} t={st} on={d.status === st} onPress={() => !ro && set('status', st)} />)}
+          </View>
+
+          {canAssign && (
+            <>
+              <Text style={s.h2}>Assigned to</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+                <Chip t="Nobody" on={!d.assigned_to} onPress={() => set('assigned_to', null)} />
+                {team.filter((u) => u.role !== 'owner' || true).map((u) => <Chip key={u.id} t={u.name || u.username} on={d.assigned_to === u.id} onPress={() => set('assigned_to', u.id)} />)}
+              </View>
+            </>
+          )}
+
+          <Text style={s.h2}>Conversation</Text>
+          {msgs.length === 0 && <Text style={s.sub}>No messages yet.</Text>}
+          {msgs.map((m, i) => (
+            <View key={i} style={{ alignSelf: m.role === 'user' ? 'flex-start' : 'flex-end', maxWidth: '88%', marginBottom: 6, padding: 10, borderRadius: 12, backgroundColor: m.role === 'user' ? C.paper : m.role === 'staff' ? C.gold : C.ink }}>
+              <Text style={{ color: m.role === 'bot' ? '#fff' : C.ink }}>{m.text}</Text>
+            </View>
+          ))}
+          {!ro && (
+            <>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Field style={{ flex: 1, marginBottom: 0 }} placeholder="Reply on WhatsApp, Messenger or Instagram" value={reply} onChangeText={setReply} />
+            <Btn t="Send" onPress={send} style={{ marginTop: 0 }} />
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 10 }}>
+            <Switch value={!d.bot_paused} onValueChange={(v) => set('bot_paused', v ? 0 : 1)} />
+            <Text style={{ marginLeft: 8, color: C.ink, flex: 1 }}>Assistant replies automatically</Text>
+          </View>
+
+          <Text style={s.h2}>Schedule</Text>
+          <WhenPicker onChange={setWhen} />
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+            <Field style={{ flex: 1, marginBottom: 0 }} placeholder="Booking title" value={title} onChangeText={setTitle} />
+            <Btn t="Book" onPress={book} style={{ marginTop: 0 }} />
+          </View>
+          <Text style={[s.sub, { marginTop: 10, marginBottom: 4 }]}>Remind me to follow up</Text>
+          <View style={{ flexDirection: 'row' }}>
+            <Chip t="Tomorrow" onPress={() => remind(1)} />
+            <Chip t="In 3 days" onPress={() => remind(3)} />
+            <Chip t="In a week" onPress={() => remind(7)} />
+          </View>
+            </>
+          )}
+
+          <Text style={s.h2}>Reach them on</Text>
+          {CHANNELS.map((ch) => (
+            <View key={ch.key} style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
+              <Field style={{ flex: 1, marginBottom: 0 }} placeholder={`${ch.label} ${ch.num ? 'number' : 'username'}`} value={d[ch.key] || ''} onChangeText={(v) => set(ch.key, v)} />
+              <Btn t="Open" onPress={() => open(ch)} style={{ marginTop: 0 }} />
+            </View>
+          ))}
+
+          <Text style={s.h2}>Contact, tags and notes</Text>
+          <Field keyboardType="email-address" placeholder="Email" editable={!ro} value={d.email || ''} onChangeText={(v) => set('email', v)} />
+          <Field placeholder="Tags, e.g. trekking, visa, vip" value={d.tags || ''} onChangeText={(v) => set('tags', v)} />
+          <Field multiline style={{ height: 100, textAlignVertical: 'top' }} placeholder="Notes" value={d.notes || ''} onChangeText={(v) => set('notes', v)} />
+
+          {!ro && <Btn t="Save client" onPress={save} />}
+          <Btn ghost t={ro ? 'Close' : 'Close without saving'} onPress={onClose} />
+          {canDelete && <TouchableOpacity style={{ padding: 14, alignItems: 'center' }} onPress={del}><Text style={{ color: C.red }}>Delete client</Text></TouchableOpacity>}
+        </ScrollView>
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
+/* ---------------- Bookings ---------------- */
+function BookingsTab({ ro }) {
+  const [rows, setRows] = useState([]);
+  const load = useCallback(() => api('/bookings').then(setRows).catch(() => {}), []);
+  useEffect(() => { load(); const t = setInterval(load, 20000); return () => clearInterval(t); }, []);
+  const rank = { Pending: 0, Confirmed: 1, Done: 2, Cancelled: 3 };
+  const sorted = [...rows].sort((a, b) => rank[a.status] - rank[b.status] || a.at - b.at);
+  const setStatus = async (id, status) => { await api(`/bookings/${id}`, 'PUT', { status }).catch((e) => Alert.alert(e.message)); load(); };
+  return (
+    <FlatList
+      data={sorted}
+      keyExtractor={(b) => String(b.id)}
+      onRefresh={load}
+      refreshing={false}
+      contentContainerStyle={{ paddingTop: 12 }}
+      ListEmptyComponent={<Text style={[s.sub, { padding: 20 }]}>No bookings or follow-ups yet.</Text>}
+      renderItem={({ item: b }) => (
+        <View style={[s.row, { alignItems: 'flex-start' }]}>
+          <View style={{ flex: 1 }}>
+            <Text style={s.rowName}>{b.kind === 'followup' ? 'Follow up: ' : ''}{b.client_name || b.title}</Text>
+            <Text style={s.rowSub}>{fmt(b.at)}{b.note ? ` · ${b.note}` : ''}</Text>
+            <View style={{ flexDirection: 'row', marginTop: 8 }}>
+              {!ro && b.status === 'Pending' && <><Chip t="Confirm" onPress={() => setStatus(b.id, 'Confirmed')} /><Chip t="Decline" onPress={() => setStatus(b.id, 'Cancelled')} /></>}
+              {!ro && b.status === 'Confirmed' && <><Chip t="Done" onPress={() => setStatus(b.id, 'Done')} /><Chip t="Cancel" onPress={() => setStatus(b.id, 'Cancelled')} /></>}
+            </View>
+          </View>
+          <Text style={s.badge}>{b.status}</Text>
+        </View>
+      )}
+    />
+  );
+}
+
+/* ---------------- Knowledge vault (owner and manager) ---------------- */
+function VaultTab() {
+  const [rows, setRows] = useState([]);
+  const [mode, setMode] = useState('link');
+  const [f, setF] = useState({ topic: '', title: '', url: '', text: '', crawl: true, public: false });
+  const load = useCallback(() => api('/sources').then(setRows).catch(() => {}), []);
+  useEffect(() => { load(); const t = setInterval(load, 6000); return () => clearInterval(t); }, []);
+  const add = async () => {
+    try {
+      if (mode === 'link') await api('/sources', 'POST', { topic: f.topic, title: f.title, url: f.url.trim(), crawl: f.crawl, public: f.public });
+      else await api('/sources/text', 'POST', { topic: f.topic, title: f.title, text: f.text, public: f.public });
+      setF({ ...f, title: '', url: '', text: '' });
+      load();
+    } catch (e) { Alert.alert(e.message); }
+  };
+  const topics = [...new Set(rows.map((r) => r.topic))];
+  return (
+    <ScrollView contentContainerStyle={{ padding: 16 }} keyboardShouldPersistTaps="handled">
+      <Text style={s.h2}>Add knowledge</Text>
+      <Text style={s.sub}>Paste a website or PDF link, or type notes. People pick a topic in Talk and get answers from it. Examples: “Treks” for itineraries, “DPR” for project reports.</Text>
+      <View style={{ flexDirection: 'row' }}>
+        <Chip t="Website or PDF link" on={mode === 'link'} onPress={() => setMode('link')} />
+        <Chip t="Paste text" on={mode === 'text'} onPress={() => setMode('text')} />
+      </View>
+      <Field placeholder="Topic people will pick (e.g. Itineraries)" value={f.topic} onChangeText={(v) => setF({ ...f, topic: v })} />
+      {topics.length > 0 && <ScrollView horizontal showsHorizontalScrollIndicator={false}>{topics.map((t) => <Chip key={t} t={t} onPress={() => setF({ ...f, topic: t })} />)}</ScrollView>}
+      <Field autoCapitalize="sentences" placeholder="Name (optional)" value={f.title} onChangeText={(v) => setF({ ...f, title: v })} />
+      {mode === 'link' ? (
+        <>
+          <Field keyboardType="url" placeholder="https://yourwebsite.com/itineraries" value={f.url} onChangeText={(v) => setF({ ...f, url: v })} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
+            <Switch value={f.crawl} onValueChange={(v) => setF({ ...f, crawl: v })} />
+            <Text style={{ marginLeft: 8, color: C.ink, flex: 1 }}>Also read linked pages on the same site (up to 15)</Text>
+          </View>
+        </>
+      ) : (
+        <Field multiline autoCapitalize="sentences" style={{ height: 140, textAlignVertical: 'top' }} placeholder="Paste itineraries, project details, event dates, FAQs…" value={f.text} onChangeText={(v) => setF({ ...f, text: v })} />
+      )}
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
+        <Switch value={f.public} onValueChange={(v) => setF({ ...f, public: v })} />
+        <Text style={{ marginLeft: 8, color: C.ink, flex: 1 }}>Public: everyone using the app can search this and its events</Text>
+      </View>
+      <Btn t="Add to vault" onPress={add} />
+
+      <Text style={s.h2}>In the vault</Text>
+      {rows.length === 0 && <Text style={s.sub}>Nothing yet.</Text>}
+      {rows.map((r) => (
+        <View key={r.id} style={[s.row, { marginHorizontal: 0, alignItems: 'flex-start' }]}>
+          <View style={{ flex: 1 }}>
+            <Text style={s.rowName}>{r.title}</Text>
+            <Text style={s.rowSub}>{r.topic}{r.pages ? ` · ${r.pages} page${r.pages > 1 ? 's' : ''}` : ''} · {r.public ? 'public' : 'private'}</Text>
+            <Text style={{ color: r.status === 'ok' ? C.mute : r.status.startsWith('Failed') ? C.red : C.ink, marginTop: 2 }}>{r.status === 'ok' ? 'Ready' : r.status}</Text>
+            <View style={{ flexDirection: 'row', marginTop: 8, flexWrap: 'wrap' }}>
+              {r.url && <Chip t="Refresh" onPress={async () => { await api(`/sources/${r.id}/refresh`, 'POST').catch((e) => Alert.alert(e.message)); load(); }} />}
+              <Chip t={r.public ? 'Make private' : 'Make public'} onPress={async () => { await api(`/sources/${r.id}`, 'PUT', { public: !r.public }).catch((e) => Alert.alert(e.message)); load(); }} />
+              <Chip t="Remove" onPress={() => Alert.alert('Remove from vault?', r.title, [{ text: 'Keep' }, { text: 'Remove', style: 'destructive', onPress: async () => { await api(`/sources/${r.id}`, 'DELETE'); load(); } }])} />
+            </View>
+          </View>
+        </View>
+      ))}
+    </ScrollView>
+  );
+}
+
+/* ---------------- More: profile for everyone, business info and plan for owner, team for owner and manager ---------------- */
+function MoreTab({ me, refresh, onSignOut }) {
+  const owner = me.role === 'owner';
+  const lead = me.role === 'owner' || me.role === 'manager';
+  const [info, setInfo] = useState('');
+  const [team, setTeam] = useState([]);
+  const [u, setU] = useState({ username: '', password: '', name: '', role: 'worker' });
+  
+  const [name, setName] = useState(me.name);
+  const [pw, setPw] = useState({ current: '', password: '' });
+  const [cm, setCm] = useState({ on: false, dm: true });
+  const saveCm = async (next) => { const prev = cm; setCm(next); try { await api('/settings/comments', 'PUT', next); } catch (e) { setCm(prev); Alert.alert(e.message); } };
+  const loadTeam = () => lead && api('/team').then(setTeam).catch(() => {});
+  useEffect(() => { if (owner) api('/settings').then((r) => { setInfo(r.info); if (r.comments) setCm(r.comments); }).catch(() => {}); loadTeam(); }, []);
+  const f = me.features;
+  const trialLeft = me.org?.plan === 'trial' ? Math.max(0, Math.ceil((me.org.trialEnds - Date.now()) / 864e5)) : null;
+
+  return (
+    <ScrollView contentContainerStyle={{ padding: 16 }} keyboardShouldPersistTaps="handled">
+      <Text style={s.h2}>My profile</Text>
+      <Text style={s.sub}>{me.org?.name} · {ROLE_LABEL[me.role]}</Text>
+      <Field autoCapitalize="words" value={name} onChangeText={setName} />
+      <Btn ghost t="Save name" onPress={() => api('/me', 'PUT', { name }).then(refresh).then(() => Alert.alert('Saved')).catch((e) => Alert.alert(e.message))} />
+      <Field secureTextEntry placeholder="Current password" value={pw.current} onChangeText={(v) => setPw({ ...pw, current: v })} style={{ marginTop: 10 }} />
+      <Field secureTextEntry placeholder="New password (6+ characters)" value={pw.password} onChangeText={(v) => setPw({ ...pw, password: v })} />
+      <Btn ghost t="Change password" onPress={() => api('/me', 'PUT', pw).then(() => { setPw({ current: '', password: '' }); Alert.alert('Password changed'); }).catch((e) => Alert.alert(e.message))} />
+
+      {owner && (
+        <>
+          <Text style={s.h2}>Plan</Text>
+          <View style={[s.row, { marginHorizontal: 0, alignItems: 'flex-start' }]}>
+            <View style={{ flex: 1 }}>
+              <Text style={s.rowName}>{f.plan[0].toUpperCase() + f.plan.slice(1)}{trialLeft !== null ? (trialLeft > 0 ? ` (trial, ${trialLeft} days left)` : ' (trial ended)') : ''}</Text>
+              <Text style={s.rowSub}>{f.seats > 1e5 ? 'Unlimited' : f.seats} people · {f.sources > 1e5 ? 'unlimited' : f.sources} vault source{f.sources === 1 ? '' : 's'} · {f.chatsPerMonth > 1e8 ? 'unlimited' : f.chatsPerMonth} chats a month</Text>
+              <Text style={s.rowSub}>{f.roles.length > 1 ? 'team roles, ' : ''}{f.channels ? 'WhatsApp, Messenger, Instagram, ' : ''}{f.comments ? 'comment replies, ' : ''}{f.leadCapture ? 'contact capture, ' : ''}{f.chatSearch ? 'chat search, ' : ''}{f.crawl ? 'whole-site reading' : 'single pages only'}</Text>
+            </View>
+          </View>
+          <Btn ghost t="Change plan" onPress={() => Linking.openURL(UPGRADE_URL)} />
+
+          <Text style={s.h2}>Business info</Text>
+          <Text style={s.sub}>Name, services, prices, hours, location, how to book. The assistant answers your clients from this and from your vault.</Text>
+          <Field multiline autoCapitalize="sentences" style={{ height: 180, textAlignVertical: 'top' }} value={info} onChangeText={setInfo} />
+          <Btn t="Save business info" onPress={() => api('/settings', 'PUT', { info }).then(() => Alert.alert('Saved')).catch((e) => Alert.alert(e.message))} />
+
+          <Text style={s.h2}>Facebook and Instagram comments</Text>
+          <Text style={s.sub}>When someone asks a question under your post, the assistant answers there and can message them privately to continue. It skips praise and spam. Needs the Business plan.</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
+            <Switch value={cm.on} onValueChange={(v) => saveCm({ ...cm, on: v })} />
+            <Text style={{ marginLeft: 8, color: C.ink, flex: 1 }}>Reply to comments on my posts</Text>
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <Switch value={cm.dm} disabled={!cm.on} onValueChange={(v) => saveCm({ ...cm, dm: v })} />
+            <Text style={{ marginLeft: 8, color: C.ink, flex: 1 }}>Also send a private message</Text>
+          </View>
+        </>
+      )}
+
+      {CAN_MANAGE_VAULT.includes(me.role) && me.org?.slug && (
+        <>
+          <Text style={s.h2}>Your talk link</Text>
+          <Text style={s.sub}>Post it on Facebook, Instagram, WhatsApp, Google Maps, or print it as a QR code. People open it in any browser, no app. They ask by text{f.channels ? ' or voice' : ''}, and every enquiry lands in your Clients tab.</Text>
+          <Field editable={false} selectTextOnFocus value={`${API_URL}/b/${me.org.slug}`} />
+          <Btn t="Share link" onPress={() => Share.share({ message: `Ask us anything: ${API_URL}/b/${me.org.slug}` })} />
+          <Btn ghost t="Open the page" onPress={() => Linking.openURL(`${API_URL}/b/${me.org.slug}`)} />
+        </>
+      )}
+
+      {lead && (
+        <>
+          <Text style={s.h2}>Team</Text>
+          {team.map((x) => (
+            <View key={x.id} style={[s.row, { marginHorizontal: 0 }]}>
+              <View style={{ flex: 1 }}><Text style={s.rowName}>{x.name || x.username}</Text><Text style={s.rowSub}>{x.username}</Text></View>
+              <Text style={s.badge}>{ROLE_LABEL[x.role] || x.role}</Text>
+              {x.role !== 'owner' && x.id !== me.id && (owner || x.role !== 'manager') && (
+                <TouchableOpacity onPress={() => Alert.alert('Remove?', x.name || x.username, [{ text: 'Keep' }, { text: 'Remove', style: 'destructive', onPress: async () => { await api(`/team/${x.id}`, 'DELETE').catch((e) => Alert.alert(e.message)); loadTeam(); } }])}>
+                  <Text style={{ color: C.red, marginLeft: 12 }}>Remove</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          ))}
+          <Field autoCapitalize="words" placeholder="Name" value={u.name} onChangeText={(v) => setU({ ...u, name: v })} />
+          <Field placeholder="Username" value={u.username} onChangeText={(v) => setU({ ...u, username: v })} />
+          <Field placeholder="Password (6+ characters)" secureTextEntry value={u.password} onChangeText={(v) => setU({ ...u, password: v })} />
+          <Text style={[s.sub, { marginBottom: 4 }]}>Role</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+            {['manager', 'receptionist', 'worker', 'marketing', 'viewer'].filter((r) => owner || r !== 'manager').map((r) => (
+              <Chip key={r} t={ROLE_LABEL[r]} on={u.role === r} onPress={() => setU({ ...u, role: r })} />
+            ))}
+          </View>
+          <Text style={s.sub}>{ROLE_HELP[u.role]}{f.roles.includes(u.role) ? '' : ' Needs the Business plan.'}</Text>
+          <Btn ghost t="Add to team" onPress={async () => {
+            try { await api('/team', 'POST', u); setU({ username: '', password: '', name: '', role: 'worker' }); loadTeam(); }
+            catch (e) { Alert.alert(e.message); }
+          }} />
+        </>
+      )}
+      <Btn t="Sign out" onPress={onSignOut} style={{ marginTop: 24 }} />
+      <DeleteAccount role={me.role} onDone={onSignOut} />
+    </ScrollView>
+  );
+}

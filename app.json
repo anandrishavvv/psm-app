@@ -1,0 +1,47 @@
+{
+  "expo": {
+    "name": "PSM APP",
+    "slug": "psm-app",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "com.yourcompany.psmapp",
+      "supportsTablet": true,
+      "infoPlist": {
+        "LSApplicationQueriesSchemes": [
+          "whatsapp",
+          "viber",
+          "tg",
+          "fb-messenger",
+          "instagram"
+        ]
+      }
+    },
+    "android": {
+      "package": "com.yourcompany.psmapp",
+      "permissions": [
+        "RECORD_AUDIO",
+        "INTERNET"
+      ]
+    },
+    "plugins": [
+      "expo-notifications",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow PSM APP to hear your question.",
+          "speechRecognitionPermission": "Allow PSM APP to turn your voice into text.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox"
+          ]
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "RUN-eas-init-TO-FILL-THIS"
+      }
+    }
+  }
+}
