@@ -10,6 +10,7 @@ const vault = require('./vault');
 const events = require('./events');
 const meta = require('./meta');
 const { page } = require('./webchat');
+const { dashboardPage } = require('./dashboard');
 const roles = require('./roles');
 const { notify } = require('./push');
 
@@ -62,6 +63,7 @@ const newUsername = (b) => {
 };
 
 app.get('/', (_, s) => s.json({ ok: true }));
+app.get('/dashboard', (_, s) => s.type('html').send(dashboardPage()));
 
 app.post('/register/personal', h((q, s) => {
   const username = newUsername(q.body);

@@ -1,0 +1,220 @@
+// Lightweight web CRM dashboard for Business Owners & Staff: https://YOUR-SERVER/dashboard
+function dashboardPage() {
+  return `<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PSM App — Business Dashboard</title>
+<style>
+:root{--ink:#12343B;--mist:#EAF2F1;--paper:#fff;--gold:#E8A317;--line:#CFE0DE;--mute:#5F7B7F;--text:#12343B;--bad:#B42318;--ok:#067647}
+@media (prefers-color-scheme:dark){:root{--ink:#0B2227;--mist:#10282D;--paper:#16363C;--line:#2A4B52;--mute:#9DB6BA;--text:#EAF2F1}}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--mist);color:var(--text)}
+header{background:var(--ink);color:#fff;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+header b{font-size:18px}header small{display:block;opacity:.75;font-size:12px}
+.wrap{max-width:980px;margin:0 auto;padding:16px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:12px}
+input,select,textarea{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--text);margin-top:6px}
+button{font:inherit;font-weight:600;border:0;border-radius:8px;padding:10px 14px;cursor:pointer;background:var(--ink);color:#fff}
+button.alt{background:transparent;color:var(--text);border:1px solid var(--line)}
+button.sm{padding:6px 10px;font-size:13px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.tab{background:var(--paper);color:var(--text);border:1px solid var(--line)}
+.tab.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.grid{display:grid;grid-template-columns:1fr;gap:12px}
+@media(min-width:760px){.grid.two{grid-template-columns:1.1fr .9fr}}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.badge{display:inline-block;padding:2px 8px;border-radius:12px;font-size:12px;font-weight:600;background:var(--mist);border:1px solid var(--line)}
+.badge.warn{background:#FEF3C7;color:#92400E;border-color:#FCD34D}
+.item{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:8px;cursor:pointer;background:var(--paper)}
+.item.on{border-color:var(--gold);box-shadow:0 0 0 2px rgba(232,163,23,.25)}
+.msg{max-width:85%;padding:9px 12px;border-radius:12px;margin:6px 0;white-space:pre-wrap;font-size:14px}
+.msg.user{margin-left:auto;background:var(--ink);color:#fff}
+.msg.bot,.msg.staff{background:var(--mist);border:1px solid var(--line)}
+.mute{color:var(--mute);font-size:13px}
+.err{color:var(--bad);font-size:13px;margin-top:8px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <div><b id="orgName">PSM APP Dashboard</b><small id="orgSub">Business Owner & Staff Portal</small></div>
+  <div class="row" id="hdrActions" hidden>
+    <a id="talkHref" href="#" target="_blank" style="color:#fff;font-size:13px;font-weight:600;text-decoration:none;background:rgba(255,255,255,.15);padding:7px 11px;border-radius:8px">Open Talk Link ↗</a>
+    <button class="alt sm" id="logoutBtn" style="color:#fff;border-color:rgba(255,255,255,.35)">Sign out</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <div id="loginBox" class="card" style="max-width:420px;margin:32px auto">
+    <h2 style="margin:0 0 6px">Sign in</h2>
+    <p class="mute" style="margin:0 0 12px">Log in with your business owner or staff account to view leads, chats, and vault.</p>
+    <form id="loginForm">
+      <label class="mute">Username</label>
+      <input id="u" placeholder="e.g. swaa_owner" autocomplete="username" required>
+      <label class="mute" style="display:block;margin-top:10px">Password</label>
+      <input id="p" type="password" placeholder="Password" autocomplete="current-password" required>
+      <div id="loginErr" class="err" hidden></div>
+      <button type="submit" style="width:100%;margin-top:14px">Sign in</button>
+    </form>
+  </div>
+
+  <div id="appBox" hidden>
+    <div class="tabs">
+      <button class="tab on" data-tab="clients">Clients & Leads</button>
+      <button class="tab" data-tab="bookings">Bookings</button>
+      <button class="tab" data-tab="vault">Knowledge Vault</button>
+      <button class="alt sm" id="refreshBtn" style="margin-left:auto">↻ Refresh</button>
+    </div>
+
+    <div id="tab-clients" class="grid two">
+      <div>
+        <div class="card" style="padding:10px 12px">
+          <input id="searchQ" placeholder="Search name, phone, email, tags..." style="margin:0">
+        </div>
+        <div id="clientsList"></div>
+      </div>
+      <div class="card" id="clientDetail">
+        <div class="mute">Select a client on the left to view contact details and chat history.</div>
+      </div>
+    </div>
+
+    <div id="tab-bookings" hidden>
+      <div class="card" id="bookingsList"></div>
+    </div>
+
+    <div id="tab-vault" hidden>
+      <div class="card">
+        <h3 style="margin:0 0 8px">Add Knowledge Source</h3>
+        <form id="vaultForm" class="row">
+          <input id="vTopic" placeholder="Topic (e.g. Packages)" style="flex:1;min-width:140px;margin:0" required>
+          <input id="vTitle" placeholder="Title" style="flex:1;min-width:140px;margin:0" required>
+          <input id="vUrl" placeholder="Website URL (https://...)" style="flex:2;min-width:200px;margin:0" required>
+          <button type="submit">Add & Crawl</button>
+        </form>
+      </div>
+      <div id="sourcesList"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  var token = localStorage.getItem('psm_token') || '';
+  var me = null, clients = [], selectedId = null, curTab = 'clients';
+
+  function esc(s){ return String(s||'').replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+  function api(path, opts){
+    opts = opts || {};
+    opts.headers = Object.assign({'content-type':'application/json'}, opts.headers || {}, token ? {'authorization':'Bearer '+token} : {});
+    return fetch(path, opts).then(function(r){ return r.json().then(function(d){ if(!r.ok) throw new Error(d.error || 'Request failed'); return d; }); });
+  }
+
+  function showLogin(){
+    token = ''; localStorage.removeItem('psm_token');
+    $('loginBox').hidden = false; $('appBox').hidden = true; $('hdrActions').hidden = true;
+    $('orgName').textContent = 'PSM APP Dashboard'; $('orgSub').textContent = 'Business Owner & Staff Portal';
+  }
+
+  function loadAll(){
+    return Promise.all([api('/me'), api('/clients'), api('/bookings'), api('/sources')]).then(function(res){
+      me = res[0]; clients = res[1]; var bookings = res[2], sources = res[3];
+      if(me.role === 'personal') throw new Error('Personal accounts cannot open Business Dashboard');
+      $('loginBox').hidden = true; $('appBox').hidden = false; $('hdrActions').hidden = false;
+      $('orgName').textContent = (me.org && me.org.name) || 'Business Dashboard';
+      $('orgSub').textContent = me.name + ' (' + me.role + ') · Plan: ' + ((me.features && me.features.plan) || 'trial');
+      if(me.org && me.org.slug) $('talkHref').href = '/b/' + me.org.slug;
+      drawClients(); drawBookings(bookings); drawSources(sources);
+      if(selectedId) openClient(selectedId);
+    }).catch(function(e){ showLogin(); $('loginErr').textContent = e.message; $('loginErr').hidden = false; });
+  }
+
+  function drawClients(){
+    var q = ($('searchQ').value || '').trim().toLowerCase();
+    var list = clients.filter(function(c){
+      if(!q) return true;
+      return [c.name,c.phone,c.whatsapp,c.email,c.tags,c.last_message].join(' ').toLowerCase().includes(q);
+    });
+    if(!list.length){ $('clientsList').innerHTML = '<div class="card mute">No clients yet. Share your Talk Link to capture leads!</div>'; return; }
+    $('clientsList').innerHTML = list.map(function(c){
+      var warn = c.status === 'Needs human' ? ' warn' : '';
+      return '<div class="item'+(c.id===selectedId?' on':'')+'" data-id="'+c.id+'">' +
+        '<div class="row" style="justify-content:space-between"><b>'+esc(c.name)+'</b><span class="badge'+warn+'">'+esc(c.status)+'</span></div>' +
+        '<div class="mute" style="margin-top:4px">'+esc(c.phone || c.whatsapp || c.email || 'No contact yet')+(c.tags?' · '+esc(c.tags):'')+'</div>' +
+        (c.last_message ? '<div class="mute" style="margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(c.last_message)+'</div>' : '') +
+      '</div>';
+    }).join('');
+    Array.from($('clientsList').querySelectorAll('.item')).forEach(function(el){
+      el.onclick = function(){ openClient(Number(el.getAttribute('data-id'))); };
+    });
+  }
+
+  function openClient(id){
+    selectedId = id; drawClients();
+    var c = clients.find(function(x){ return x.id === id; });
+    if(!c) return;
+    api('/clients/' + id + '/messages').then(function(msgs){
+      var statuses = ['New','Talking','Needs human','Booked','Closed'];
+      $('clientDetail').innerHTML =
+        '<div class="row" style="justify-content:space-between"><h3 style="margin:0">'+esc(c.name)+'</h3>' +
+        '<select id="stSel" style="width:auto;margin:0;padding:5px 8px">' + statuses.map(function(s){ return '<option'+(s===c.status?' selected':'')+'>'+s+'</option>'; }).join('') + '</select></div>' +
+        '<div class="mute" style="margin:6px 0 10px">Phone: '+esc(c.phone||'—')+' · Email: '+esc(c.email||'—')+' · Source: '+esc(c.source||'web')+'</div>' +
+        (c.tags ? '<div style="margin-bottom:10px"><span class="badge">'+esc(c.tags)+'</span></div>' : '') +
+        '<div style="border-top:1px solid var(--line);padding-top:10px;max-height:380px;overflow:auto">' +
+          (msgs.length ? msgs.map(function(m){ return '<div class="msg '+esc(m.role)+'">'+esc(m.text)+'</div>'; }).join('') : '<div class="mute">No messages yet.</div>') +
+        '</div>';
+      $('stSel').onchange = function(){
+        var st = $('stSel').value;
+        api('/clients/' + id, { method:'PUT', body: JSON.stringify({ status: st }) }).then(function(){ c.status = st; drawClients(); });
+      };
+    });
+  }
+
+  function drawBookings(list){
+    if(!list.length){ $('bookingsList').innerHTML = '<div class="mute">No bookings or follow-ups yet.</div>'; return; }
+    $('bookingsList').innerHTML = list.map(function(b){
+      return '<div class="item" style="cursor:default"><b>'+esc(b.title)+'</b> <span class="badge">'+esc(b.status)+'</span>' +
+        '<div class="mute">'+(b.client_name?esc(b.client_name)+' · ':'')+new Date(b.at).toLocaleString()+'</div>' +
+        (b.note?'<div class="mute">'+esc(b.note)+'</div>':'')+'</div>';
+    }).join('');
+  }
+
+  function drawSources(list){
+    if(!list.length){ $('sourcesList').innerHTML = '<div class="card mute">No sources in vault yet.</div>'; return; }
+    $('sourcesList').innerHTML = list.map(function(s){
+      return '<div class="card" style="padding:12px"><div class="row" style="justify-content:space-between"><b>'+esc(s.title)+'</b><span class="badge">'+esc(s.status)+' ('+s.pages+' pages)</span></div>' +
+        '<div class="mute">'+esc(s.topic)+(s.url?' · '+esc(s.url):'')+'</div></div>';
+    }).join('');
+  }
+
+  $('loginForm').onsubmit = function(e){
+    e.preventDefault(); $('loginErr').hidden = true;
+    api('/login', { method:'POST', body: JSON.stringify({ username: $('u').value, password: $('p').value }) })
+      .then(function(d){ token = d.token; localStorage.setItem('psm_token', token); return loadAll(); })
+      .catch(function(err){ $('loginErr').textContent = err.message; $('loginErr').hidden = false; });
+  };
+  $('logoutBtn').onclick = showLogin;
+  $('refreshBtn').onclick = loadAll;
+  $('searchQ').oninput = drawClients;
+  $('vaultForm').onsubmit = function(e){
+    e.preventDefault();
+    api('/sources', { method:'POST', body: JSON.stringify({ topic:$('vTopic').value, title:$('vTitle').value, url:$('vUrl').value, crawl:true }) })
+      .then(function(){ $('vUrl').value=''; $('vTitle').value=''; return loadAll(); })
+      .catch(function(err){ alert(err.message); });
+  };
+  Array.from(document.querySelectorAll('.tab')).forEach(function(t){
+    t.onclick = function(){
+      curTab = t.getAttribute('data-tab');
+      Array.from(document.querySelectorAll('.tab')).forEach(function(x){ x.classList.toggle('on', x===t); });
+      ['clients','bookings','vault'].forEach(function(k){ $('tab-'+k).hidden = k !== curTab; });
+    };
+  });
+
+  if(token) loadAll();
+})();
+</script>
+</body></html>`;
+}
+
+module.exports = { dashboardPage };
