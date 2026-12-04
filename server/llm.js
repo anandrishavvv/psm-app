@@ -1,11 +1,12 @@
 const geminiModel = (model) => {
-  if (/haiku/i.test(model)) return process.env.GEMINI_FAST_MODEL || 'gemini-2.5-flash-lite';
-  return process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+  if (/haiku/i.test(model)) return process.env.GEMINI_FAST_MODEL || 'gemini-3.5-flash-lite';
+  return process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 };
 
 const callGemini = async (model, system, messages, max = 500) => {
   const gm = geminiModel(model);
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(gm)}:generateContent?key=${encodeURIComponent(process.env.GEMINI_API_KEY)}`;
+  const key = String(process.env.GEMINI_API_KEY || '').trim();
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(gm)}:generateContent?key=${encodeURIComponent(key)}`;
   const body = {
     contents: messages.map((m) => ({
       role: m.role === 'assistant' ? 'model' : 'user',
