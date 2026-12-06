@@ -4,6 +4,7 @@
     "slug": "psm-app",
     "version": "1.0.0",
     "orientation": "portrait",
+    "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "bundleIdentifier": "com.yourcompany.psmapp",
@@ -20,6 +21,10 @@
     },
     "android": {
       "package": "com.yourcompany.psmapp",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0F2D34"
+      },
       "permissions": [
         "RECORD_AUDIO",
         "INTERNET"

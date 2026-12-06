@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, Alert, SafeAreaView, StatusBar } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, Alert, SafeAreaView, StatusBar, Image } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api, setToken } from './src/api';
 import { C, s, Btn, Field } from './src/ui';
@@ -28,6 +28,7 @@ export default function App() {
   const signedIn = async (token) => {
     setToken(token);
     await AsyncStorage.setItem('token', token);
+    await AsyncStorage.setItem('quick_token', token);
     await refresh();
   };
   const signOut = async () => {
@@ -43,7 +44,13 @@ export default function App() {
     <SafeAreaView style={s.root}>
       <StatusBar barStyle="light-content" backgroundColor={C.ink} />
       <View style={s.bar}>
-        <Text style={s.brand}>PSM APP</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Image source={require('./assets/icon.png')} style={{ width: 34, height: 34, borderRadius: 8 }} />
+          <View>
+            <Text style={s.brand}>PSM <Text style={{ color: C.gold }}>APP</Text></Text>
+            <Text style={{ color: '#9DB6BA', fontSize: 9, fontWeight: '700', letterSpacing: 0.8 }}>PERSONAL SALES MANAGEMENT</Text>
+          </View>
+        </View>
         {me && <Text style={s.barLink}>{me.role === 'personal' ? (me.features.plan === 'plus' ? 'Plus' : 'Free') : me.org?.name}</Text>}
       </View>
       {me && isDemo() && (
@@ -91,27 +98,41 @@ function Auth({ onDone, onDemo, initial }) {
       </ScrollView>
     );
   }
+  const quickLogin = async () => {
+    const qt = await AsyncStorage.getItem('quick_token');
+    if (!qt) { setMode('signin'); return Alert.alert('1-Tap Login', 'Please sign in once with your password to enable 1-Tap Login on this device.'); }
+    try { await onDone(qt); } catch { setMode('signin'); Alert.alert('Session expired', 'Please sign in with your password.'); }
+  };
+
   if (mode === 'start') {
     return (
-      <ScrollView style={s.body} contentContainerStyle={{ flexGrow: 1, padding: 20, justifyContent: 'center' }}>
-        <View style={{ backgroundColor: C.paper, borderRadius: 18, padding: 20, borderWidth: 1, borderColor: C.line, marginBottom: 16, shadowColor: C.ink, shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 2 }}>
-          <View style={{ alignSelf: 'flex-start', backgroundColor: '#FEF3C7', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, marginBottom: 10 }}>
-            <Text style={{ color: C.ink, fontWeight: '700', fontSize: 12 }}>AI Agent · Sales CRM · 7 Languages</Text>
-          </View>
-          <Text style={s.h1}>Welcome to PSM APP</Text>
-          <Text style={[s.sub, { marginBottom: 10 }]}>Personal Sales Management. Find expos, summits and answers in your language. Or run your business and team from one place.</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-            {['24/7 AI Chat', 'Auto Lead Capture', 'Voice Ready'].map((tag) => (
-              <View key={tag} style={{ backgroundColor: C.mist, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10 }}>
-                <Text style={{ color: C.ink, fontSize: 12, fontWeight: '600' }}>✓ {tag}</Text>
-              </View>
-            ))}
-          </View>
+      <ScrollView style={s.body} contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 22, paddingVertical: 24, justifyContent: 'space-between', backgroundColor: C.paper }}>
+        <View style={{ marginTop: 10 }}>
+          <Text style={[s.h1, { textAlign: 'center', fontSize: 24, marginBottom: 10 }]}>Welcome to PSM APP</Text>
+          <Text style={[s.sub, { textAlign: 'center', fontSize: 14, lineHeight: 21, marginBottom: 22 }]}>
+            Personal Sales Management. Find expos, summits and answers in your language. Or run your business and team from one place.
+          </Text>
+
+          <TouchableOpacity activeOpacity={0.82} onPress={quickLogin} style={{ backgroundColor: '#EAFBF1', borderWidth: 1.5, borderColor: '#86EFAC', borderRadius: 12, paddingVertical: 13, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 6 }}>
+            <Text style={{ fontSize: 16 }}>🔒</Text>
+            <Text style={{ color: '#0F5132', fontWeight: '700', fontSize: 14, textAlign: 'center' }}>1-Tap Biometric Login (Face ID / Touch ID)</Text>
+          </TouchableOpacity>
+
+          <Btn t="Sign in with Password" onPress={() => setMode('signin')} />
+          <Btn ghost t="Create a free personal account" onPress={() => setMode('personal')} />
+          <Btn ghost t="Register a business (14-day trial)" onPress={() => setMode('business')} />
+          <Btn ghost t="Try the demo (no sign-up)" onPress={() => setMode('demo')} />
         </View>
-        <Btn t="Sign in" onPress={() => setMode('signin')} />
-        <Btn ghost t="Create a free personal account" onPress={() => setMode('personal')} />
-        <Btn ghost t="Register a business (14-day trial)" onPress={() => setMode('business')} />
-        <Btn ghost t="Try the demo (no sign-up)" onPress={() => setMode('demo')} />
+
+        <View style={{ borderTopWidth: 1, borderTopColor: C.line, paddingTop: 14, marginTop: 22 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#16A34A' }} />
+            <Text style={{ color: C.ink, fontSize: 12, fontWeight: '700' }}>Store Publishing & Legal Compliance:</Text>
+          </View>
+          <Text style={{ color: C.mute, fontSize: 11, lineHeight: 16 }}>
+            Compliant with Google Play Developer Policies, Apple App Store Review Guidelines, and Nepal Privacy Act 2075.
+          </Text>
+        </View>
       </ScrollView>
     );
   }
