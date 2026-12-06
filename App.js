@@ -93,14 +93,26 @@ function Auth({ onDone, onDemo, initial }) {
   }
   if (mode === 'start') {
     return (
-      <View style={[s.body, { padding: 20, justifyContent: 'center' }]}>
-        <Text style={s.h1}>Welcome to PSM APP</Text>
-        <Text style={s.sub}>Personal Sales Management. Find expos, summits and answers in your language. Or run your business and team from one place.</Text>
+      <ScrollView style={s.body} contentContainerStyle={{ flexGrow: 1, padding: 20, justifyContent: 'center' }}>
+        <View style={{ backgroundColor: C.paper, borderRadius: 18, padding: 20, borderWidth: 1, borderColor: C.line, marginBottom: 16, shadowColor: C.ink, shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 2 }}>
+          <View style={{ alignSelf: 'flex-start', backgroundColor: '#FEF3C7', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, marginBottom: 10 }}>
+            <Text style={{ color: C.ink, fontWeight: '700', fontSize: 12 }}>AI Agent · Sales CRM · 7 Languages</Text>
+          </View>
+          <Text style={s.h1}>Welcome to PSM APP</Text>
+          <Text style={[s.sub, { marginBottom: 10 }]}>Personal Sales Management. Find expos, summits and answers in your language. Or run your business and team from one place.</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+            {['24/7 AI Chat', 'Auto Lead Capture', 'Voice Ready'].map((tag) => (
+              <View key={tag} style={{ backgroundColor: C.mist, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10 }}>
+                <Text style={{ color: C.ink, fontSize: 12, fontWeight: '600' }}>✓ {tag}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
         <Btn t="Sign in" onPress={() => setMode('signin')} />
         <Btn ghost t="Create a free personal account" onPress={() => setMode('personal')} />
         <Btn ghost t="Register a business (14-day trial)" onPress={() => setMode('business')} />
         <Btn ghost t="Try the demo (no sign-up)" onPress={() => setMode('demo')} />
-      </View>
+      </ScrollView>
     );
   }
   return (

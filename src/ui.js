@@ -1,35 +1,43 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Text, TextInput, TouchableOpacity, View, ScrollView, StyleSheet } from 'react-native';
 
-export const C = { ink: '#12343B', mist: '#EAF2F1', paper: '#FFFFFF', gold: '#E8A317', line: '#CFE0DE', mute: '#5F7B7F', red: '#B3261E' };
+export const C = { ink: '#0F2D34', mist: '#F2F6F6', paper: '#FFFFFF', gold: '#E8A317', line: '#DCE7E6', mute: '#617B80', red: '#B3261E' };
+
+const cardShadow = {
+  shadowColor: '#0F2D34',
+  shadowOpacity: 0.06,
+  shadowRadius: 8,
+  shadowOffset: { width: 0, height: 3 },
+  elevation: 2,
+};
 
 export const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: C.ink },
   body: { flex: 1, backgroundColor: C.mist },
-  bar: { backgroundColor: C.ink, paddingHorizontal: 16, paddingVertical: 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  brand: { color: '#fff', fontSize: 20, fontWeight: '700' },
-  barLink: { color: C.gold, fontWeight: '600' },
-  h1: { fontSize: 24, fontWeight: '700', color: C.ink, marginBottom: 6 },
-  h2: { fontSize: 16, fontWeight: '700', color: C.ink, marginTop: 10, marginBottom: 6 },
-  sub: { color: C.mute, fontSize: 15, marginBottom: 12, lineHeight: 21 },
-  input: { backgroundColor: C.paper, borderWidth: 1, borderColor: C.line, borderRadius: 10, padding: 12, fontSize: 16, marginBottom: 10, color: C.ink },
-  btn: { backgroundColor: C.ink, borderRadius: 10, paddingVertical: 13, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center', marginTop: 6 },
-  ghost: { backgroundColor: 'transparent', borderWidth: 1, borderColor: C.ink },
-  btnT: { color: '#fff', fontWeight: '700', fontSize: 16 },
-  chip: { borderWidth: 1, borderColor: C.line, backgroundColor: C.paper, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 7, marginRight: 8, marginBottom: 6 },
+  bar: { backgroundColor: C.ink, paddingHorizontal: 18, paddingVertical: 15, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderBottomWidth: 2, borderBottomColor: C.gold },
+  brand: { color: '#fff', fontSize: 20, fontWeight: '800', letterSpacing: 0.4 },
+  barLink: { color: C.gold, fontWeight: '700', fontSize: 13, backgroundColor: 'rgba(255,255,255,0.12)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, overflow: 'hidden' },
+  h1: { fontSize: 26, fontWeight: '800', color: C.ink, marginBottom: 6, letterSpacing: -0.3 },
+  h2: { fontSize: 16, fontWeight: '700', color: C.ink, marginTop: 14, marginBottom: 6 },
+  sub: { color: C.mute, fontSize: 15, marginBottom: 14, lineHeight: 22 },
+  input: { backgroundColor: C.paper, borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 13, fontSize: 15, marginBottom: 10, color: C.ink },
+  btn: { backgroundColor: C.ink, borderRadius: 12, paddingVertical: 14, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center', marginTop: 8, ...cardShadow },
+  ghost: { backgroundColor: C.paper, borderWidth: 1.5, borderColor: C.line, shadowOpacity: 0.03, elevation: 1 },
+  btnT: { color: '#fff', fontWeight: '700', fontSize: 15 },
+  chip: { borderWidth: 1, borderColor: C.line, backgroundColor: C.paper, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 7, marginRight: 8, marginBottom: 6 },
   chipOn: { backgroundColor: C.ink, borderColor: C.ink },
-  chipT: { color: C.ink, fontWeight: '600' },
-  row: { flexDirection: 'row', alignItems: 'center', padding: 14, marginHorizontal: 12, marginBottom: 8, backgroundColor: C.paper, borderRadius: 10, borderWidth: 1, borderColor: C.line },
-  rowName: { fontSize: 17, fontWeight: '700', color: C.ink },
-  rowSub: { color: C.mute, marginTop: 2 },
-  badge: { color: C.ink, backgroundColor: '#FBE9BF', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, overflow: 'hidden', fontWeight: '600' },
-  tabs: { flexDirection: 'row', backgroundColor: C.paper },
-  tab: { flex: 1, padding: 14, alignItems: 'center', borderBottomWidth: 3, borderColor: 'transparent' },
+  chipT: { color: C.ink, fontWeight: '600', fontSize: 13 },
+  row: { flexDirection: 'row', alignItems: 'center', padding: 14, marginHorizontal: 12, marginBottom: 10, backgroundColor: C.paper, borderRadius: 14, borderWidth: 1, borderColor: C.line, ...cardShadow },
+  rowName: { fontSize: 16, fontWeight: '700', color: C.ink },
+  rowSub: { color: C.mute, marginTop: 3, fontSize: 13 },
+  badge: { color: C.ink, backgroundColor: '#FEF3C7', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, overflow: 'hidden', fontWeight: '700', fontSize: 12 },
+  tabs: { flexDirection: 'row', backgroundColor: C.paper, borderBottomWidth: 1, borderBottomColor: C.line, ...cardShadow },
+  tab: { flex: 1, paddingVertical: 13, alignItems: 'center', borderBottomWidth: 3, borderColor: 'transparent' },
   tabOn: { borderColor: C.gold },
 });
 
 export const Btn = ({ t, onPress, ghost, style }) => (
-  <TouchableOpacity onPress={onPress} style={[s.btn, ghost && s.ghost, style]}>
+  <TouchableOpacity activeOpacity={0.82} onPress={onPress} style={[s.btn, ghost && s.ghost, style]}>
     <Text style={[s.btnT, ghost && { color: C.ink }]}>{t}</Text>
   </TouchableOpacity>
 );
