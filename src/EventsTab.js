@@ -54,13 +54,13 @@ export default function EventsTab({ me, lang, onLocked, manage }) {
           </TouchableOpacity>
         )}
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ maxHeight: 46 }} contentContainerStyle={{ paddingHorizontal: 12 }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: 12, paddingVertical: 4, alignItems: 'center' }}>
         <Chip t="Recent" on={when === 'recent'} onPress={() => setWhen('recent')} />
         <Chip t="Upcoming only" on={when === 'upcoming'} onPress={() => setWhen('upcoming')} />
         <Chip t="National" on={scope === 'national'} onPress={() => setScope(scope === 'national' ? '' : 'national')} />
         <Chip t="International" on={scope === 'international'} onPress={() => setScope(scope === 'international' ? '' : 'international')} />
       </ScrollView>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ maxHeight: 46 }} contentContainerStyle={{ paddingHorizontal: 12 }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: 12, paddingVertical: 4, alignItems: 'center' }}>
         {KINDS.map((k) => <Chip key={k} t={k[0].toUpperCase() + k.slice(1)} on={kind === k} onPress={() => setKind(kind === k ? '' : k)} />)}
       </ScrollView>
 

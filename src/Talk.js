@@ -59,11 +59,11 @@ export default function Talk({ me, lang, setLang, onLocked }) {
 
   return (
     <KeyboardAvoidingView style={s.body} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ maxHeight: 52, paddingVertical: 8 }} contentContainerStyle={{ paddingHorizontal: 12 }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: 12, paddingVertical: 6, alignItems: 'center' }}>
         {LANGS.map((l) => <Chip key={l.code} t={l.name} on={lang.code === l.code} onPress={() => setLang(l)} />)}
       </ScrollView>
       {topics.length > 0 && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ maxHeight: 46 }} contentContainerStyle={{ paddingHorizontal: 12 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: 12, paddingVertical: 4, alignItems: 'center' }}>
           <Chip t="Everything" on={!topic} onPress={() => setTopic(null)} />
           {topics.map((t) => <Chip key={t.topic} t={t.topic} on={topic === t.topic} onPress={() => setTopic(t.topic)} />)}
         </ScrollView>

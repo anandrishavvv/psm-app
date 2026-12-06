@@ -44,24 +44,33 @@ const ROLE_HELP = {
 const CAN_MANAGE_VAULT = ['owner', 'manager', 'marketing'];
 const CAN_ASSIGN = ['owner', 'manager', 'receptionist'];
 
+const TAB_ICON = { Clients: '👥', Bookings: '📅', Vault: '📚', Events: '🎪', More: '⚙️' };
+
 export default function Business({ me, refresh, onSignOut }) {
   const [tab, setTab] = useState(TABS[me.role][0]);
   const manage = CAN_MANAGE_VAULT.includes(me.role);
   useEffect(() => { registerPush().catch(() => {}); }, []);
   return (
     <View style={s.body}>
-      <View style={s.tabs}>
-        {TABS[me.role].map((t) => (
-          <TouchableOpacity key={t} onPress={() => setTab(t)} style={[s.tab, { paddingHorizontal: 2 }, tab === t && s.tabOn]}>
-            <Text style={{ color: tab === t ? C.ink : C.mute, fontWeight: '600', fontSize: 13 }}>{t}</Text>
-          </TouchableOpacity>
-        ))}
+      <View style={{ flex: 1 }}>
+        {tab === 'Clients' && <ClientsTab me={me} />}
+        {tab === 'Bookings' && <BookingsTab ro={me.role === 'viewer'} />}
+        {tab === 'Vault' && <VaultTab />}
+        {tab === 'Events' && <EventsTab me={me} lang={LANGS[0]} onLocked={() => {}} manage={manage} />}
+        {tab === 'More' && <MoreTab me={me} refresh={refresh} onSignOut={onSignOut} />}
       </View>
-      {tab === 'Clients' && <ClientsTab me={me} />}
-      {tab === 'Bookings' && <BookingsTab ro={me.role === 'viewer'} />}
-      {tab === 'Vault' && <VaultTab />}
-      {tab === 'Events' && <EventsTab me={me} lang={LANGS[0]} onLocked={() => {}} manage={manage} />}
-      {tab === 'More' && <MoreTab me={me} refresh={refresh} onSignOut={onSignOut} />}
+      <View style={{ flexDirection: 'row', backgroundColor: C.paper, borderTopWidth: 1, borderTopColor: C.line, paddingVertical: 6, paddingBottom: 8 }}>
+        {TABS[me.role].map((t) => {
+          const on = tab === t;
+          return (
+            <TouchableOpacity key={t} onPress={() => setTab(t)} style={{ flex: 1, alignItems: 'center', paddingVertical: 4 }}>
+              <Text style={{ fontSize: 18, marginBottom: 2 }}>{TAB_ICON[t] || '•'}</Text>
+              <Text style={{ color: on ? C.ink : C.mute, fontWeight: on ? '800' : '600', fontSize: 11 }}>{t}</Text>
+              {on && <View style={{ width: 20, height: 3, borderRadius: 2, backgroundColor: C.gold, marginTop: 3 }} />}
+            </TouchableOpacity>
+          );
+        })}
+      </View>
     </View>
   );
 }
@@ -80,16 +89,32 @@ function ClientsTab({ me }) {
     return () => clearTimeout(t);
   }, [q]);
   const shown = found ?? clients;
+  const initials = (name = '') => name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() || '').join('') || '?';
+  const badgeStyle = (st) => st === 'Needs human' ? { backgroundColor: '#FEE2E2', color: '#991B1B' } : st === 'Booked' ? { backgroundColor: '#DCFCE7', color: '#166534' } : { backgroundColor: '#FEF3C7', color: C.ink };
   const add = async () => {
     const r = await api('/clients', 'POST', { name: 'New client' });
     await load();
     setEdit({ id: r.id, name: 'New client', status: 'New', source: 'manual' });
   };
+  const stats = [
+    { label: 'Total Leads', val: clients.length, bg: C.paper },
+    { label: 'Talking', val: clients.filter((c) => c.status === 'Talking').length, bg: '#FEF9C3' },
+    { label: 'Needs Human', val: clients.filter((c) => c.status === 'Needs human').length, bg: '#FEE2E2' },
+    { label: 'Booked', val: clients.filter((c) => c.status === 'Booked').length, bg: '#DCFCE7' },
+  ];
   return (
     <View style={{ flex: 1 }}>
+      <View style={{ flexDirection: 'row', paddingHorizontal: 12, paddingTop: 12, gap: 8 }}>
+        {stats.map((st) => (
+          <View key={st.label} style={{ flex: 1, backgroundColor: st.bg, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 6, alignItems: 'center', borderWidth: 1, borderColor: C.line }}>
+            <Text style={{ fontSize: 16, fontWeight: '800', color: C.ink }}>{st.val}</Text>
+            <Text style={{ fontSize: 10, fontWeight: '600', color: C.mute }} numberOfLines={1}>{st.label}</Text>
+          </View>
+        ))}
+      </View>
       <View style={{ flexDirection: 'row', padding: 12, gap: 8 }}>
         <Field style={{ flex: 1, marginBottom: 0 }} placeholder={me.features.chatSearch ? 'Search names, phone, or what they asked' : 'Search name, phone, tag'} value={q} onChangeText={setQ} />
-        {me.role !== 'viewer' && <Btn t="Add" onPress={add} style={{ marginTop: 0 }} />}
+        {me.role !== 'viewer' && <Btn t="+ Add" onPress={add} style={{ marginTop: 0, paddingHorizontal: 14 }} />}
       </View>
       <FlatList
         data={shown}
@@ -97,15 +122,21 @@ function ClientsTab({ me }) {
         onRefresh={load}
         refreshing={false}
         ListEmptyComponent={<Text style={[s.sub, { padding: 20 }]}>{me.role === 'worker' ? 'No clients are assigned to you yet.' : 'No clients yet. People who book from the app or message you on WhatsApp, Messenger or Instagram appear here.'}</Text>}
-        renderItem={({ item: c }) => (
-          <TouchableOpacity style={s.row} onPress={() => setEdit(clients.find((x) => x.id === c.id) || c)}>
-            <View style={{ flex: 1 }}>
-              <Text style={s.rowName}>{c.name}</Text>
-              <Text style={s.rowSub} numberOfLines={1}>{c.source} · {c.snippet || c.last_message || c.phone || 'No messages yet'}</Text>
-            </View>
-            <Text style={[s.badge, c.status === 'Needs human' && { backgroundColor: '#F8C9C4' }]}>{c.status}</Text>
-          </TouchableOpacity>
-        )}
+        renderItem={({ item: c }) => {
+          const bs = badgeStyle(c.status);
+          return (
+            <TouchableOpacity style={s.row} onPress={() => setEdit(clients.find((x) => x.id === c.id) || c)}>
+              <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center', marginRight: 12 }}>
+                <Text style={{ color: C.gold, fontWeight: '800', fontSize: 14 }}>{initials(c.name)}</Text>
+              </View>
+              <View style={{ flex: 1, marginRight: 8 }}>
+                <Text style={s.rowName} numberOfLines={1}>{c.name}</Text>
+                <Text style={s.rowSub} numberOfLines={1}>{c.source} · {c.snippet || c.last_message || c.phone || 'No messages yet'}</Text>
+              </View>
+              <Text style={[s.badge, { backgroundColor: bs.backgroundColor, color: bs.color }]}>{c.status}</Text>
+            </TouchableOpacity>
+          );
+        }}
       />
       {edit && <ClientModal c={edit} role={me.role} onClose={() => { setEdit(null); load(); }} />}
     </View>
