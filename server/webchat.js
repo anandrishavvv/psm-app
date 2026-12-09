@@ -2,8 +2,12 @@
 // People open it in any browser, no app. Voice uses the browser's own speech tools.
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-function page({ org, blurb, topics, voice, url }) {
-  const cfg = JSON.stringify({ slug: org.slug, name: org.name, topics, voice }).replace(/</g, '\\u003c');
+function page({ org, brand = {}, blurb, topics, voice, url }) {
+  const bColor = /^#[0-9a-f]{3,8}$/i.test(brand.color || '') ? brand.color : '#12343B';
+  const bAccent = /^#[0-9a-f]{3,8}$/i.test(brand.accent || '') ? brand.accent : '#E8A317';
+  const bWelcome = brand.welcome || ('Hello! Ask me anything about ' + org.name + '.');
+  const bLogo = brand.logoUrl ? `<img src="${esc(brand.logoUrl)}" alt="" style="width:34px;height:34px;border-radius:8px;object-fit:cover">` : '';
+  const cfg = JSON.stringify({ slug: org.slug, name: org.name, topics, voice, welcome: bWelcome }).replace(/</g, '\\u003c');
   const desc = blurb || 'Ask in your language, by voice or text. Leave your question and the team will reply.';
   return `<!doctype html>
 <html lang="en"><head>
@@ -16,7 +20,7 @@ function page({ org, blurb, topics, voice, url }) {
 <meta property="og:description" content="${esc(desc)}">
 <meta property="og:url" content="${esc(url)}">
 <style>
-:root{--ink:#12343B;--mist:#EAF2F1;--paper:#fff;--gold:#E8A317;--line:#CFE0DE;--mute:#5F7B7F;--text:#12343B}
+:root{--ink:${bColor};--mist:#EAF2F1;--paper:#fff;--gold:${bAccent};--line:#CFE0DE;--mute:#5F7B7F;--text:#12343B}
 @media (prefers-color-scheme:dark){:root{--ink:#0B2227;--mist:#10282D;--paper:#16363C;--line:#2A4B52;--mute:#9DB6BA;--text:#EAF2F1}}
 *{box-sizing:border-box}html,body{height:100%;margin:0}
 body{font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--mist);color:var(--text);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
@@ -34,7 +38,7 @@ form input{flex:1}.ic{width:44px;height:44px;border-radius:50%;border:1px solid 
 .ic.on{background:var(--gold)}.send{background:var(--ink);color:#fff;border:0}[hidden]{display:none!important}
 </style></head>
 <body>
-<header><b>${esc(org.name)}</b><small>Ask by voice or text. We answer in your language.</small></header>
+<header style="display:flex;align-items:center;gap:10px">${bLogo}<div><b>${esc(org.name)}</b><small>Ask by voice or text. We answer in your language.</small></div></header>
 <main id="main">
   <div class="row" id="langs"></div>
   <div id="start">
@@ -104,7 +108,7 @@ form input{flex:1}.ic{width:44px;height:44px;border-radius:50%;border:1px solid 
   }
   function open() {
     $("start").hidden = true; $("chat").hidden = false; $("f").hidden = false; drawTopics();
-    if (!$("log").children.length) say("Hello! Ask me anything about " + CFG.name + ".", false);
+    if (!$("log").children.length) say(CFG.welcome || ("Hello! Ask me anything about " + CFG.name + "."), false);
     poll();
     if (!poller) poller = setInterval(poll, 4000);
   }

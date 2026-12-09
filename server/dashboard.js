@@ -143,6 +143,16 @@ code{background:var(--mist);padding:3px 6px;border-radius:6px;font-size:12px;dis
           </form>
         </div>
       </div>
+      <div class="card">
+        <h3 style="margin:0 0 8px">White-Label Branding (Chat Link &amp; Widget)</h3>
+        <form id="brandForm" class="row">
+          <input id="brColor" placeholder="Primary Color (#12343B)" style="flex:1;min-width:140px;margin:0">
+          <input id="brAccent" placeholder="Accent Color (#E8A317)" style="flex:1;min-width:140px;margin:0">
+          <input id="brLogo" placeholder="Logo Image URL (https://...)" style="flex:2;min-width:180px;margin:0">
+          <input id="brWelcome" placeholder="Custom Welcome Greeting" style="flex:2;min-width:180px;margin:0">
+          <button type="submit">Save Branding</button>
+        </form>
+      </div>
     </div>
 
     <div id="tab-billing" hidden>
@@ -213,6 +223,10 @@ code{background:var(--mist);padding:3px 6px;border-radius:6px;font-size:12px;dis
       $('mWaPhone').value=c.wa_phone_id||''; $('mWaTok').value=c.wa_token||'';
       $('mPageId').value=c.page_id||''; $('mPageTok').value=c.page_token||''; $('mIgId').value=c.ig_id||'';
     }).catch(function(){});
+    api('/brand').then(function(b){
+      $('brColor').value=b.color||'#12343B'; $('brAccent').value=b.accent||'#E8A317';
+      $('brLogo').value=b.logoUrl||''; $('brWelcome').value=b.welcome||'';
+    }).catch(function(){});
     api('/invoices').then(function(list){
       $('invList').innerHTML = list.map(function(i){
         return '<div class="item" style="cursor:default;display:flex;justify-content:space-between;align-items:center"><div><b>#'+i.id+' · '+esc(i.plan).toUpperCase()+'</b> ('+esc(i.currency)+' '+i.amount+')<div class="mute">'+esc(i.provider)+' · '+esc(i.status)+' · '+new Date(i.created_at).toLocaleDateString()+'</div></div>' +
@@ -241,8 +255,9 @@ code{background:var(--mist);padding:3px 6px;border-radius:6px;font-size:12px;dis
     if(!list.length){ $('clientsList').innerHTML = '<div class="card mute">No clients yet. Share your Talk Link to capture leads!</div>'; return; }
     $('clientsList').innerHTML = list.map(function(c){
       var warn = c.status === 'Needs human' ? ' warn' : '';
+      var sc = c.score === 'Hot' ? '🔥 Hot' : c.score === 'Cold' ? '❄️ Cold' : 'Warm';
       return '<div class="item'+(c.id===selectedId?' on':'')+'" data-id="'+c.id+'">' +
-        '<div class="row" style="justify-content:space-between"><b>'+esc(c.name)+'</b><span class="badge'+warn+'">'+esc(c.status)+'</span></div>' +
+        '<div class="row" style="justify-content:space-between"><b>'+esc(c.name)+'</b><div class="row"><span class="badge'+(c.score==='Hot'?' warn':'')+'">'+sc+'</span><span class="badge'+warn+'">'+esc(c.status)+'</span></div></div>' +
         '<div class="mute" style="margin-top:4px">'+esc(c.phone || c.whatsapp || c.email || 'No contact yet')+(c.tags?' · '+esc(c.tags):'')+'</div>' +
         (c.last_message ? '<div class="mute" style="margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(c.last_message)+'</div>' : '') +
       '</div>';
@@ -266,10 +281,15 @@ code{background:var(--mist);padding:3px 6px;border-radius:6px;font-size:12px;dis
         '<div style="border-top:1px solid var(--line);padding-top:10px;max-height:320px;overflow:auto">' +
           (msgs.length ? msgs.map(function(m){ return '<div class="msg '+esc(m.role)+'">'+esc(m.text)+'</div>'; }).join('') : '<div class="mute">No messages yet.</div>') +
         '</div>' +
-        '<form id="replyForm" class="row" style="margin-top:10px"><input id="replyInp" placeholder="Send live reply to customer..." style="flex:1;margin:0"><button type="submit">Send</button></form>';
+        '<form id="replyForm" class="row" style="margin-top:10px"><input id="replyInp" placeholder="Send live reply to customer..." style="flex:1;margin:0"><button type="submit">Send</button><button type="button" id="fuBtn" class="alt">Follow-up</button></form>';
       $('stSel').onchange = function(){
         var st = $('stSel').value;
         api('/clients/' + id, { method:'PUT', body: JSON.stringify({ status: st }) }).then(function(){ c.status = st; drawClients(); });
+      };
+      $('fuBtn').onclick = function(){
+        api('/clients/' + id + '/followup', { method:'POST', body: JSON.stringify({}) })
+          .then(function(){ openClient(id); })
+          .catch(function(err){ alert(err.message); });
       };
       $('replyForm').onsubmit = function(e){
         e.preventDefault();
@@ -324,6 +344,12 @@ code{background:var(--mist);padding:3px 6px;border-radius:6px;font-size:12px;dis
     e.preventDefault();
     api('/meta/channels', { method:'PUT', body: JSON.stringify({ wa_phone_id:$('mWaPhone').value, wa_token:$('mWaTok').value, page_id:$('mPageId').value, page_token:$('mPageTok').value, ig_id:$('mIgId').value }) })
       .then(function(){ alert('Channel keys saved'); })
+      .catch(function(err){ alert(err.message); });
+  };
+  $('brandForm').onsubmit = function(e){
+    e.preventDefault();
+    api('/brand', { method:'PUT', body: JSON.stringify({ color:$('brColor').value, accent:$('brAccent').value, logoUrl:$('brLogo').value, welcome:$('brWelcome').value }) })
+      .then(function(){ alert('White-label branding saved!'); })
       .catch(function(err){ alert(err.message); });
   };
   $('payBtn').onclick = function(){

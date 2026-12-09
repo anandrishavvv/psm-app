@@ -130,7 +130,7 @@ function ClientsTab({ me }) {
                 <Text style={{ color: C.gold, fontWeight: '800', fontSize: 14 }}>{initials(c.name)}</Text>
               </View>
               <View style={{ flex: 1, marginRight: 8 }}>
-                <Text style={s.rowName} numberOfLines={1}>{c.name}</Text>
+                <Text style={s.rowName} numberOfLines={1}>{c.score === 'Hot' ? '🔥 ' : ''}{c.name}</Text>
                 <Text style={s.rowSub} numberOfLines={1}>{c.source} · {c.snippet || c.last_message || c.phone || 'No messages yet'}</Text>
               </View>
               <Text style={[s.badge, { backgroundColor: bs.backgroundColor, color: bs.color }]}>{c.status}</Text>

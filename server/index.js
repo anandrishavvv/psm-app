@@ -271,6 +271,11 @@ app.delete('/events/:id', VAULT, h((q, s) => { ownEvent(q); run('delete from eve
 
 /* ---------- public talk page: no app needed, no sign-in ---------- */
 const bySlug = (slug) => one('select * from orgs where slug=?', String(slug || ''));
+const getBrand = (orgId) => {
+  try {
+    return { color: '#12343B', accent: '#E8A317', logoUrl: '', welcome: '', ...JSON.parse((one('select value from settings where key=?', 'brand:' + orgId) || {}).value || '{}') };
+  } catch { return { color: '#12343B', accent: '#E8A317', logoUrl: '', welcome: '' }; }
+};
 const seen = new Map();
 const tooMany = (req, name, max, ms) => {
   const k = name + ':' + (req.ip || 'x'), now = Date.now(), e = seen.get(k);
@@ -285,6 +290,7 @@ app.get('/b/:slug', h((q, s) => {
   s.setHeader('Content-Type', 'text/html; charset=utf-8');
   s.send(page({
     org,
+    brand: getBrand(org.id),
     blurb: info.split('\n').find((l) => l.trim())?.slice(0, 160) || '',
     topics: all("select distinct topic from sources where org_id=? and status='ok' order by topic", org.id).map((r) => r.topic),
     voice: plans.business(org).channels, // voice on the link comes with the Business plan
@@ -324,7 +330,7 @@ app.get('/web/messages', h((q, s) => {
 }));
 
 /* ---------- business: clients ---------- */
-const FIELDS = ['name', 'phone', 'email', 'whatsapp', 'messenger', 'instagram', 'telegram', 'viber', 'status', 'tags', 'notes', 'bot_paused', 'assigned_to'];
+const FIELDS = ['name', 'phone', 'email', 'whatsapp', 'messenger', 'instagram', 'telegram', 'viber', 'status', 'score', 'tags', 'notes', 'bot_paused', 'assigned_to'];
 const COLS = ['id', 'source', 'last_message', 'created_at', ...FIELDS].join(',');
 const update = (id, b, role) =>
   FIELDS.filter((f) => b[f] !== undefined && !(f === 'assigned_to' && !roles.CAN.assign.includes(role)))
@@ -402,6 +408,31 @@ app.get('/clients/export', (q, s) => {
   s.setHeader('Content-Disposition', 'attachment; filename="leads.csv"');
   s.send(csv);
 });
+
+app.get('/brand', STAFF, (q, s) => s.json(getBrand(q.user.org_id)));
+app.put('/brand', OWNER, (q, s) => {
+  const b = q.body || {};
+  const val = {
+    color: /^#[0-9a-f]{3,8}$/i.test(String(b.color || '')) ? b.color : '#12343B',
+    accent: /^#[0-9a-f]{3,8}$/i.test(String(b.accent || '')) ? b.accent : '#E8A317',
+    logoUrl: String(b.logoUrl || '').trim().slice(0, 300),
+    welcome: String(b.welcome || '').trim().slice(0, 240),
+  };
+  run('insert into settings(key,value) values(?,?) on conflict(key) do update set value=excluded.value', 'brand:' + q.user.org_id, JSON.stringify(val));
+  s.json({ ok: true, brand: val });
+});
+
+app.post('/clients/:id/followup', CLIENTS_W, h(async (q, s) => {
+  const c = client(q);
+  const text = String(q.body.text || '').trim() || `Hi ${c.name}, following up from ${q.org.name}! Let us know if you have any questions or would like to proceed with your booking.`;
+  const ch = ['whatsapp', 'messenger', 'instagram'].includes(c.source) ? c.source : c.whatsapp ? 'whatsapp' : null;
+  if (ch && c[ch] && plans.business(q.org).channels) {
+    await meta.send(ch, c[ch], text, q.user.org_id);
+  }
+  run('insert into messages(client_id,role,text,at) values(?,?,?,?)', c.id, 'staff', text, Date.now());
+  run('update clients set last_message=?, updated_at=? where id=?', text.slice(0, 200), Date.now(), c.id);
+  s.json({ ok: true, text });
+}));
 
 app.get('/meta/channels', OWNER, (q, s) => s.json(meta.getChannelCfg(q.user.org_id)));
 app.put('/meta/channels', OWNER, (q, s) => {

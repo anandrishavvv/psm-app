@@ -44,7 +44,7 @@ create table if not exists audit_logs(
   ['orgs', 'slug', 'text'], ['orgs', 'suspended', 'integer default 0'],
   ['users', 'org_id', 'integer'], ['users', 'name', 'text'], ['users', 'plan', "text default 'free'"],
   ['users', 'language', "text default 'English'"], ['users', 'email', "text default ''"],
-  ['clients', 'org_id', 'integer default 1'], ['clients', 'email', "text default ''"], ['clients', 'user_id', 'integer'], ['clients', 'assigned_to', 'integer'],
+  ['clients', 'org_id', 'integer default 1'], ['clients', 'email', "text default ''"], ['clients', 'user_id', 'integer'], ['clients', 'assigned_to', 'integer'], ['clients', 'score', "text default 'Warm'"],
   ['bookings', 'org_id', 'integer default 1'],
   ['sources', 'org_id', 'integer default 1'], ['sources', 'public', 'integer default 0'],
   ['chunks', 'org_id', 'integer default 1'], ['chunks', 'public', 'integer default 0'],
@@ -125,7 +125,7 @@ if (hasPostgres) {
     await pgPool.query(`
       create table if not exists orgs(id serial primary key, name text, slug text, plan text default 'trial', trial_ends bigint, suspended integer default 0, created_at bigint);
       create table if not exists users(id serial primary key, username text unique, hash text, role text, org_id integer, name text, plan text default 'free', language text default 'English', email text default '');
-      create table if not exists clients(id serial primary key, name text, phone text default '', whatsapp text default '', messenger text default '', instagram text default '', telegram text default '', viber text default '', status text default 'New', source text default 'app', tags text default '', notes text default '', last_message text default '', bot_paused integer default 0, key text, created_at bigint, updated_at bigint, org_id integer default 1, email text default '', user_id integer, assigned_to integer);
+      create table if not exists clients(id serial primary key, name text, phone text default '', whatsapp text default '', messenger text default '', instagram text default '', telegram text default '', viber text default '', status text default 'New', source text default 'app', tags text default '', notes text default '', last_message text default '', bot_paused integer default 0, key text, created_at bigint, updated_at bigint, org_id integer default 1, email text default '', user_id integer, assigned_to integer, score text default 'Warm');
       create table if not exists messages(id serial primary key, client_id integer, role text, text text, at bigint);
       create table if not exists bookings(id serial primary key, client_id integer, kind text default 'booking', title text, at bigint, note text default '', status text default 'Pending', reminded integer default 0, created_at bigint, org_id integer default 1);
       create table if not exists sources(id serial primary key, topic text, title text, url text, status text, pages integer default 0, crawl integer default 0, updated_at bigint, org_id integer default 1, public integer default 0);
