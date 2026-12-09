@@ -60,10 +60,10 @@ export function WhenPicker({ onChange }) {
   useEffect(() => { const t = new Date(days[d]); t.setHours(h); onChange(t.getTime()); }, [d, h]);
   return (
     <View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0 }}>
         {days.map((x, i) => <Chip key={i} on={d === i} onPress={() => setD(i)} t={x.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} />)}
       </ScrollView>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0 }}>
         {HOURS.map((x) => <Chip key={x} on={h === x} onPress={() => setH(x)} t={`${x}:00`} />)}
       </ScrollView>
     </View>
