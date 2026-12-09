@@ -39,6 +39,7 @@ export default function App() {
   };
   const enterDemo = async (kind) => { startDemo(kind); await refresh(); };
   const switchRole = () => { exitDemo(); setMe(null); setAuthMode('demo'); };
+  const goSignIn = () => { exitDemo(); setMe(null); setAuthMode('signin'); };
 
   return (
     <SafeAreaView style={s.root}>
@@ -54,9 +55,10 @@ export default function App() {
         {me && <Text style={s.barLink}>{me.role === 'personal' ? (me.features.plan === 'plus' ? 'Plus' : 'Free') : me.org?.name}</Text>}
       </View>
       {me && isDemo() && (
-        <View style={{ backgroundColor: C.gold, paddingVertical: 8, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center' }}>
-          <Text style={{ color: C.ink, fontWeight: '700', flex: 1 }}>Demo mode: sample data, nothing is saved</Text>
-          <TouchableOpacity onPress={switchRole}><Text style={{ color: C.ink, fontWeight: '700' }}>Switch role</Text></TouchableOpacity>
+        <View style={{ backgroundColor: C.gold, paddingVertical: 8, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Text style={{ color: C.ink, fontWeight: '700', flex: 1, fontSize: 12 }}>Demo mode (not saved)</Text>
+          <TouchableOpacity onPress={switchRole}><Text style={{ color: C.ink, fontWeight: '700', fontSize: 12 }}>Switch role</Text></TouchableOpacity>
+          <TouchableOpacity onPress={goSignIn} style={{ backgroundColor: C.ink, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>Sign in</Text></TouchableOpacity>
         </View>
       )}
       {booting ? null : !me ? <Auth onDone={signedIn} onDemo={enterDemo} initial={authMode} /> : me.role === 'personal'
@@ -94,6 +96,7 @@ function Auth({ onDone, onDemo, initial }) {
         {[['owner', 'Owner: everything'], ['manager', 'Manager'], ['receptionist', 'Receptionist'], ['worker', 'Worker: own clients only'], ['marketing', 'Marketing: vault and events'], ['viewer', 'Viewer: read-only']].map(([k, t]) => (
           <Btn key={k} ghost t={t} onPress={() => onDemo(k)} />
         ))}
+        <Btn t="Sign in with real account" onPress={() => setMode('signin')} style={{ marginTop: 14 }} />
         <TouchableOpacity style={{ padding: 16, alignItems: 'center' }} onPress={() => setMode('start')}><Text style={{ color: C.mute }}>Back</Text></TouchableOpacity>
       </ScrollView>
     );
