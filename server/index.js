@@ -11,6 +11,11 @@ const events = require('./events');
 const meta = require('./meta');
 const { page } = require('./webchat');
 const { dashboardPage } = require('./dashboard');
+const { widgetScript } = require('./widget');
+const superadmin = require('./superadmin');
+const billing = require('./billing');
+const QRCode = require('qrcode');
+const nodemailer = require('nodemailer');
 const roles = require('./roles');
 const { notify } = require('./push');
 
@@ -19,6 +24,8 @@ app.set('trust proxy', 1); // so rate limits see the visitor's address behind a 
 app.use(cors());
 app.use(express.json({ limit: '2mb', verify: (req, _, buf) => { req.raw = buf; } }));
 app.use(meta.router);
+app.use(superadmin.router);
+app.use(billing.router);
 
 const one = (sql, ...p) => db.prepare(sql).get(...p);
 const all = (sql, ...p) => db.prepare(sql).all(...p);
@@ -64,18 +71,32 @@ const newUsername = (b) => {
 
 app.get('/', (_, s) => s.json({ ok: true }));
 app.get('/dashboard', (_, s) => s.type('html').send(dashboardPage()));
+app.get('/superadmin', (_, s) => s.type('html').send(superadmin.superadminPage()));
+app.get('/widget.js', (q, s) => {
+  const origin = process.env.PUBLIC_URL || `${q.protocol}://${q.get('host')}`;
+  s.type('application/javascript').send(widgetScript(origin));
+});
+app.get('/qr', h(async (q, s) => {
+  const slug = String(q.query.slug || '').trim();
+  if (!slug) throw fail(400, 'Missing slug');
+  const origin = process.env.PUBLIC_URL || `${q.protocol}://${q.get('host')}`;
+  const buf = await QRCode.toBuffer(`${origin}/b/${encodeURIComponent(slug)}`, { width: 360, margin: 2 });
+  s.type('image/png').send(buf);
+}));
 
 app.post('/register/personal', h((q, s) => {
   const username = newUsername(q.body);
-  const i = run('insert into users(username,hash,role,name,plan) values(?,?,?,?,?)', username, hash(q.body.password), 'personal', String(q.body.name || username).slice(0, 60), 'free');
+  const email = String(q.body.email || '').trim().toLowerCase().slice(0, 120);
+  const i = run('insert into users(username,hash,role,name,plan,email) values(?,?,?,?,?,?)', username, hash(q.body.password), 'personal', String(q.body.name || username).slice(0, 60), 'free', email);
   s.json({ token: sign({ id: i.lastInsertRowid }) });
 }));
 
 app.post('/register/business', h((q, s) => {
   const username = newUsername(q.body);
+  const email = String(q.body.email || '').trim().toLowerCase().slice(0, 120);
   if (!String(q.body.business || '').trim()) throw fail(400, 'Add your business name');
   const o = run('insert into orgs(name,plan,trial_ends,created_at) values(?,?,?,?)', String(q.body.business).trim().slice(0, 80), 'trial', Date.now() + 14 * DAY, Date.now());
-  const i = run('insert into users(username,hash,role,name,org_id) values(?,?,?,?,?)', username, hash(q.body.password), 'owner', String(q.body.name || username).slice(0, 60), o.lastInsertRowid);
+  const i = run('insert into users(username,hash,role,name,org_id,email) values(?,?,?,?,?,?)', username, hash(q.body.password), 'owner', String(q.body.name || username).slice(0, 60), o.lastInsertRowid, email);
   run('update orgs set slug=? where id=?', db.slugify(q.body.business, o.lastInsertRowid), o.lastInsertRowid);
   s.json({ token: sign({ id: i.lastInsertRowid }) });
 }));
@@ -83,7 +104,48 @@ app.post('/register/business', h((q, s) => {
 app.post('/login', h((q, s) => {
   const u = one('select * from users where username=?', String(q.body.username || '').trim().toLowerCase());
   if (!u || !check(q.body.password || '', u.hash)) throw fail(401, 'Wrong username or password');
+  if (u.org_id && one('select suspended from orgs where id=?', u.org_id)?.suspended) throw fail(403, 'This business account is suspended');
   s.json({ token: sign(u) });
+}));
+
+app.post('/auth/forgot-password', h(async (q, s) => {
+  const ident = String(q.body.username || q.body.email || '').trim().toLowerCase();
+  if (!ident) throw fail(400, 'Enter your username or email');
+  const u = one('select * from users where lower(username)=? or (email!=? and lower(email)=?)', ident, '', ident);
+  if (!u) return s.json({ ok: true, message: 'If that account exists, a reset code was sent.' });
+  const code = String(Math.floor(100000 + Math.random() * 900000));
+  run('insert into password_resets(user_id,email,code,expires_at,used,created_at) values(?,?,?,?,0,?)',
+    u.id, u.email || ident, code, Date.now() + 15 * 60000, Date.now());
+  if (process.env.SMTP_HOST && u.email) {
+    const tr = nodemailer.createTransport({
+      host: process.env.SMTP_HOST,
+      port: Number(process.env.SMTP_PORT || 587),
+      secure: process.env.SMTP_SECURE === 'true',
+      auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } : undefined,
+    });
+    await tr.sendMail({
+      from: process.env.SMTP_FROM || process.env.SMTP_USER,
+      to: u.email,
+      subject: 'PSM APP — Password Reset Code',
+      text: `Your PSM APP password reset code is: ${code} (valid for 15 minutes).`,
+    });
+  } else {
+    console.log(`[Password Reset] User=${u.username} Code=${code}`);
+  }
+  s.json({ ok: true, message: 'If that account exists, a reset code was sent.' });
+}));
+
+app.post('/auth/reset-password', h((q, s) => {
+  const ident = String(q.body.username || q.body.email || '').trim().toLowerCase();
+  const code = String(q.body.code || '').trim();
+  const pw = String(q.body.password || '');
+  if (pw.length < 6) throw fail(400, 'Password must be at least 6 characters');
+  const u = one('select * from users where lower(username)=? or (email!=? and lower(email)=?)', ident, '', ident);
+  const rec = u && one('select * from password_resets where user_id=? and code=? and used=0 and expires_at>? order by id desc limit 1', u.id, code, Date.now());
+  if (!rec) throw fail(400, 'Invalid or expired reset code');
+  run('update users set hash=? where id=?', hash(pw), u.id);
+  run('update password_resets set used=1 where id=?', rec.id);
+  s.json({ ok: true });
 }));
 
 app.get('/me', ANY, (q, s) => s.json(profile(q.user)));
@@ -246,10 +308,19 @@ app.post('/web/start', h((q, s) => {
 app.post('/web/talk', h(async (q, s) => {
   if (tooMany(q, 'talk', 40, 6e5)) throw fail(429, 'Too many messages. Please wait a few minutes.');
   const org = bySlug(q.body.slug);
+  if (org?.suspended) throw fail(403, 'This business is currently unavailable.');
   const c = org && one('select * from clients where id=? and key=? and org_id=?', q.body.id, q.body.key, org.id);
   if (!c) throw fail(401, 'Please start again');
   const out = await converse(c, String(q.body.message || '').slice(0, 800), { language: q.body.language, topic: q.body.topic });
   s.json(out || { reply: 'The team has your message and will reply soon.', handover: true });
+}));
+
+app.get('/web/messages', h((q, s) => {
+  const org = bySlug(q.query.slug);
+  const c = org && one('select * from clients where id=? and key=? and org_id=?', q.query.id, q.query.key, org.id);
+  if (!c) throw fail(401, 'Session invalid');
+  const after = Number(q.query.after || 0);
+  s.json(all('select id,role,text,at from messages where client_id=? and id>? order by id asc limit 50', c.id, after));
 }));
 
 /* ---------- business: clients ---------- */
@@ -306,12 +377,56 @@ app.get('/clients/:id/messages', CLIENTS_R, h((q, s) => {
 }));
 app.post('/clients/:id/send', CLIENTS_W, h(async (q, s) => {
   const c = client(q);
-  if (!plans.business(q.org).channels) throw fail(402, 'WhatsApp, Messenger and Instagram need the Business plan', 'plan');
+  const text = String(q.body.text || '').trim();
+  if (!text) throw fail(400, 'Empty message');
   const ch = ['whatsapp', 'messenger', 'instagram'].includes(c.source) ? c.source : c.whatsapp ? 'whatsapp' : null;
-  if (!ch) throw fail(400, 'No WhatsApp, Messenger or Instagram for this client. Use the Open buttons.');
-  await meta.send(ch, c[ch], q.body.text);
-  run('insert into messages(client_id,role,text,at) values(?,?,?,?)', c.id, 'staff', q.body.text, Date.now());
+  if (ch && c[ch]) {
+    if (!plans.business(q.org).channels) throw fail(402, 'WhatsApp, Messenger and Instagram need the Business plan', 'plan');
+    await meta.send(ch, c[ch], text, q.user.org_id);
+  }
+  run('insert into messages(client_id,role,text,at) values(?,?,?,?)', c.id, 'staff', text, Date.now());
+  run('update clients set last_message=?, updated_at=? where id=?', text.slice(0, 200), Date.now(), c.id);
   s.json({ ok: true });
+}));
+
+app.get('/clients/export', (q, s) => {
+  const t = verify((q.get('authorization') || '').replace('Bearer ', '') || String(q.query.token || ''));
+  const u = t && one('select * from users where id=?', t.id);
+  if (!u || !u.org_id || u.role === 'marketing') return s.status(401).send('Unauthorized');
+  const rows = all('select id,name,phone,email,status,source,tags,last_message,created_at from clients where org_id=? order by id desc', u.org_id);
+  const csvEsc = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const csv = ['id,name,phone,email,status,source,tags,last_message,created_at']
+    .concat(rows.map((r) => [r.id, r.name, r.phone, r.email, r.status, r.source, r.tags, r.last_message, new Date(r.created_at).toISOString()].map(csvEsc).join(',')))
+    .join('\n');
+  s.setHeader('Content-Type', 'text/csv');
+  s.setHeader('Content-Disposition', 'attachment; filename="leads.csv"');
+  s.send(csv);
+});
+
+app.get('/meta/channels', OWNER, (q, s) => s.json(meta.getChannelCfg(q.user.org_id)));
+app.put('/meta/channels', OWNER, (q, s) => {
+  const b = q.body || {};
+  run(`insert into meta_channels(org_id,wa_phone_id,wa_token,page_id,page_token,ig_id,updated_at) values(?,?,?,?,?,?,?)
+    on conflict(org_id) do update set wa_phone_id=excluded.wa_phone_id, wa_token=excluded.wa_token,
+    page_id=excluded.page_id, page_token=excluded.page_token, ig_id=excluded.ig_id, updated_at=excluded.updated_at`,
+    q.user.org_id, String(b.wa_phone_id || ''), String(b.wa_token || ''), String(b.page_id || ''), String(b.page_token || ''), String(b.ig_id || ''), Date.now());
+  s.json({ ok: true });
+});
+
+app.post('/billing/checkout', OWNER, h(async (q, s) => {
+  const baseUrl = process.env.PUBLIC_URL || `${q.protocol}://${q.get('host')}`;
+  s.json(await billing.createCheckout(q.org, { ...q.body, baseUrl }));
+}));
+app.get('/invoices', OWNER, (q, s) => s.json(all('select * from invoices where org_id=? order by id desc limit 50', q.user.org_id)));
+app.get('/invoices/:id/receipt', h((q, s) => {
+  const inv = one('select * from invoices where id=?', q.params.id);
+  if (!inv) throw fail(404, 'Invoice not found');
+  const isAdmin = process.env.ADMIN_KEY && q.query.key === process.env.ADMIN_KEY;
+  const tok = verify((q.get('authorization') || '').replace('Bearer ', '') || String(q.query.token || ''));
+  const u = tok && one('select * from users where id=?', tok.id);
+  if (!isAdmin && (!u || u.org_id !== inv.org_id)) throw fail(401, 'Unauthorized');
+  const org = one('select * from orgs where id=?', inv.org_id);
+  s.type('html').send(billing.receiptHtml(inv, org));
 }));
 
 /* ---------- business: bookings and follow-ups ---------- */
@@ -427,10 +542,10 @@ app.delete('/team/:id', TEAM, h((q, s) => {
   s.json({ ok: true });
 }));
 
-// First run: make an owner for business 1 from the environment.
-if (!one("select 1 from users where role='owner'"))
-  run('insert into users(username,hash,role,name,org_id) values(?,?,?,?,1)', (process.env.OWNER_USER || 'owner').toLowerCase(), hash(process.env.OWNER_PASS || 'change-me-now'), 'owner', 'Owner');
-
-require('./seed-demo').seedDemo();
-
-app.listen(process.env.PORT || 3000, () => console.log('PSM APP server ready'));
+db.ready.then(() => {
+  db.ensureDefaults();
+  if (!one("select 1 from users where role='owner'"))
+    run('insert into users(username,hash,role,name,org_id) values(?,?,?,?,1)', (process.env.OWNER_USER || 'owner').toLowerCase(), hash(process.env.OWNER_PASS || 'change-me-now'), 'owner', 'Owner');
+  require('./seed-demo').seedDemo();
+  app.listen(process.env.PORT || 3000, () => console.log('PSM APP server ready'));
+});

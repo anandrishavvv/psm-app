@@ -13,6 +13,7 @@
     "expo-speech": "~13.1.0",
     "expo-speech-recognition": "^2.1.0",
     "expo-dev-client": "~5.2.0",
+    "expo-local-authentication": "~15.0.2",
     "react": "19.0.0",
     "react-native": "0.79.2",
     "expo-notifications": "~0.31.0",

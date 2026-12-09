@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, Alert, SafeAreaView, StatusBar, Image } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as LocalAuthentication from 'expo-local-authentication';
 import { api, setToken } from './src/api';
 import { C, s, Btn, Field } from './src/ui';
 import Personal from './src/Personal';
@@ -71,12 +72,27 @@ export default function App() {
 // First screen: sign in, or create a personal account, or register a business.
 function Auth({ onDone, onDemo, initial }) {
   const [mode, setMode] = useState(initial || 'start');
-  const [f, setF] = useState({ name: '', business: '', username: '', password: '' });
+  const [f, setF] = useState({ name: '', business: '', username: '', email: '', password: '', code: '' });
+  const [otpSent, setOtpSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const set = (k) => (v) => setF({ ...f, [k]: v });
   const go = async () => {
     setBusy(true);
     try {
+      if (mode === 'forgot') {
+        if (!otpSent) {
+          await api('/auth/forgot-password', 'POST', { username: f.username || f.email });
+          setOtpSent(true);
+          Alert.alert('Code sent', 'Check your email (or server logs) for the 6-digit reset code.');
+        } else {
+          await api('/auth/reset-password', 'POST', { username: f.username || f.email, code: f.code, password: f.password });
+          setOtpSent(false);
+          setMode('signin');
+          Alert.alert('Password updated', 'You can now sign in with your new password.');
+        }
+        setBusy(false);
+        return;
+      }
       const path = mode === 'signin' ? '/login' : mode === 'personal' ? '/register/personal' : '/register/business';
       const r = await api(path, 'POST', f);
       await onDone(r.token);
@@ -103,8 +119,19 @@ function Auth({ onDone, onDemo, initial }) {
   }
   const quickLogin = async () => {
     const qt = await AsyncStorage.getItem('quick_token');
-    if (!qt) { setMode('signin'); return Alert.alert('1-Tap Login', 'Please sign in once with your password to enable 1-Tap Login on this device.'); }
-    try { await onDone(qt); } catch { setMode('signin'); Alert.alert('Session expired', 'Please sign in with your password.'); }
+    if (!qt) { setMode('signin'); return Alert.alert('1-Tap Login', 'Please sign in once with your password to enable 1-Tap Biometric Login on this device.'); }
+    try {
+      const hasHw = await LocalAuthentication.hasHardwareAsync();
+      const enrolled = hasHw && await LocalAuthentication.isEnrolledAsync();
+      if (enrolled) {
+        const res = await LocalAuthentication.authenticateAsync({ promptMessage: 'Sign in to PSM APP', fallbackLabel: 'Use Password' });
+        if (!res.success) return;
+      }
+      await onDone(qt);
+    } catch {
+      setMode('signin');
+      Alert.alert('Session expired', 'Please sign in with your password.');
+    }
   };
 
   if (mode === 'start') {
@@ -141,14 +168,21 @@ function Auth({ onDone, onDemo, initial }) {
   }
   return (
     <ScrollView style={s.body} contentContainerStyle={{ padding: 20 }} keyboardShouldPersistTaps="handled">
-      <Text style={s.h1}>{mode === 'signin' ? 'Sign in' : mode === 'personal' ? 'Personal account' : 'Register your business'}</Text>
-      <Text style={s.sub}>{mode === 'personal' ? 'Free. Search public events and information. Upgrade any time for voice talk.' : mode === 'business' ? 'You become the owner. Add managers and workers afterwards.' : 'Use the username and password you created.'}</Text>
+      <Text style={s.h1}>{mode === 'signin' ? 'Sign in' : mode === 'forgot' ? 'Reset password' : mode === 'personal' ? 'Personal account' : 'Register your business'}</Text>
+      <Text style={s.sub}>{mode === 'forgot' ? 'Enter your username or email to receive a 6-digit reset code.' : mode === 'personal' ? 'Free. Search public events and information. Upgrade any time for voice talk.' : mode === 'business' ? 'You become the owner. Add managers and workers afterwards.' : 'Use the username and password you created.'}</Text>
       {mode === 'business' && <Field autoCapitalize="words" placeholder="Business name" value={f.business} onChangeText={set('business')} />}
-      {mode !== 'signin' && <Field autoCapitalize="words" placeholder="Your name" value={f.name} onChangeText={set('name')} />}
-      <Field placeholder="Username" value={f.username} onChangeText={set('username')} />
-      <Field placeholder="Password" secureTextEntry value={f.password} onChangeText={set('password')} />
-      <Btn t={busy ? 'Please wait…' : mode === 'signin' ? 'Sign in' : 'Create account'} onPress={() => !busy && go()} />
-      <TouchableOpacity style={{ padding: 16, alignItems: 'center' }} onPress={() => setMode('start')}><Text style={{ color: C.mute }}>Back</Text></TouchableOpacity>
+      {mode !== 'signin' && mode !== 'forgot' && <Field autoCapitalize="words" placeholder="Your name" value={f.name} onChangeText={set('name')} />}
+      <Field placeholder={mode === 'forgot' ? 'Username or email' : 'Username'} value={f.username} onChangeText={set('username')} />
+      {mode !== 'signin' && mode !== 'forgot' && <Field placeholder="Email (optional, for password reset)" keyboardType="email-address" value={f.email} onChangeText={set('email')} />}
+      {mode === 'forgot' && otpSent && <Field placeholder="6-digit reset code" keyboardType="number-pad" value={f.code} onChangeText={set('code')} />}
+      {(mode !== 'forgot' || otpSent) && <Field placeholder={mode === 'forgot' ? 'New password (min 6 chars)' : 'Password'} secureTextEntry value={f.password} onChangeText={set('password')} />}
+      <Btn t={busy ? 'Please wait…' : mode === 'signin' ? 'Sign in' : mode === 'forgot' ? (otpSent ? 'Reset password' : 'Send reset code') : 'Create account'} onPress={() => !busy && go()} />
+      {mode === 'signin' && (
+        <TouchableOpacity style={{ padding: 12, alignItems: 'center' }} onPress={() => { setOtpSent(false); setMode('forgot'); }}>
+          <Text style={{ color: C.ink, fontWeight: '600' }}>Forgot password?</Text>
+        </TouchableOpacity>
+      )}
+      <TouchableOpacity style={{ padding: 14, alignItems: 'center' }} onPress={() => { setOtpSent(false); setMode('start'); }}><Text style={{ color: C.mute }}>Back</Text></TouchableOpacity>
     </ScrollView>
   );
 }

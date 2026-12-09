@@ -1,4 +1,4 @@
-// Lightweight web CRM dashboard for Business Owners & Staff: https://YOUR-SERVER/dashboard
+// Full-featured Business Owner & Staff Web Dashboard: https://YOUR-SERVER/dashboard
 function dashboardPage() {
   return `<!doctype html>
 <html lang="en"><head>
@@ -6,26 +6,28 @@ function dashboardPage() {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PSM App — Business Dashboard</title>
 <style>
-:root{--ink:#12343B;--mist:#EAF2F1;--paper:#fff;--gold:#E8A317;--line:#CFE0DE;--mute:#5F7B7F;--text:#12343B;--bad:#B42318;--ok:#067647}
+:root{--ink:#0F2D34;--mist:#F2F6F6;--paper:#fff;--gold:#E8A317;--line:#DCE7E6;--mute:#617B80;--text:#0F2D34;--bad:#B3261E;--ok:#067647}
 @media (prefers-color-scheme:dark){:root{--ink:#0B2227;--mist:#10282D;--paper:#16363C;--line:#2A4B52;--mute:#9DB6BA;--text:#EAF2F1}}
 *{box-sizing:border-box}html,body{margin:0;height:100%}
 body{font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--mist);color:var(--text)}
-header{background:var(--ink);color:#fff;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{background:var(--ink);color:#fff;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:2px solid var(--gold)}
 header b{font-size:18px}header small{display:block;opacity:.75;font-size:12px}
-.wrap{max-width:980px;margin:0 auto;padding:16px}
+.wrap{max-width:1060px;margin:0 auto;padding:16px}
 .card{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:12px}
 input,select,textarea{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--text);margin-top:6px}
-button{font:inherit;font-weight:600;border:0;border-radius:8px;padding:10px 14px;cursor:pointer;background:var(--ink);color:#fff}
+button{font:inherit;font-weight:600;border:0;border-radius:8px;padding:9px 14px;cursor:pointer;background:var(--ink);color:#fff}
 button.alt{background:transparent;color:var(--text);border:1px solid var(--line)}
 button.sm{padding:6px 10px;font-size:13px}
 .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
 .tab{background:var(--paper);color:var(--text);border:1px solid var(--line)}
 .tab.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 .grid{display:grid;grid-template-columns:1fr;gap:12px}
-@media(min-width:760px){.grid.two{grid-template-columns:1.1fr .9fr}}
+@media(min-width:780px){.grid.two{grid-template-columns:1fr 1fr}}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:12px}
+.kpi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px}.kpi b{font-size:22px;display:block}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.badge{display:inline-block;padding:2px 8px;border-radius:12px;font-size:12px;font-weight:600;background:var(--mist);border:1px solid var(--line)}
-.badge.warn{background:#FEF3C7;color:#92400E;border-color:#FCD34D}
+.badge{display:inline-block;padding:2px 8px;border-radius:12px;font-size:12px;font-weight:600;background:#FEF3C7;color:#0F2D34}
+.badge.warn{background:#FEE2E2;color:#991B1B}
 .item{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:8px;cursor:pointer;background:var(--paper)}
 .item.on{border-color:var(--gold);box-shadow:0 0 0 2px rgba(232,163,23,.25)}
 .msg{max-width:85%;padding:9px 12px;border-radius:12px;margin:6px 0;white-space:pre-wrap;font-size:14px}
@@ -33,6 +35,7 @@ button.sm{padding:6px 10px;font-size:13px}
 .msg.bot,.msg.staff{background:var(--mist);border:1px solid var(--line)}
 .mute{color:var(--mute);font-size:13px}
 .err{color:var(--bad);font-size:13px;margin-top:8px}
+code{background:var(--mist);padding:3px 6px;border-radius:6px;font-size:12px;display:block;overflow:auto;margin-top:6px}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -48,7 +51,7 @@ button.sm{padding:6px 10px;font-size:13px}
 <div class="wrap">
   <div id="loginBox" class="card" style="max-width:420px;margin:32px auto">
     <h2 style="margin:0 0 6px">Sign in</h2>
-    <p class="mute" style="margin:0 0 12px">Log in with your business owner or staff account to view leads, chats, and vault.</p>
+    <p class="mute" style="margin:0 0 12px">Log in with your business owner or staff account.</p>
     <form id="loginForm">
       <label class="mute">Username</label>
       <input id="u" placeholder="e.g. swaa_owner" autocomplete="username" required>
@@ -64,36 +67,99 @@ button.sm{padding:6px 10px;font-size:13px}
       <button class="tab on" data-tab="clients">Clients & Leads</button>
       <button class="tab" data-tab="bookings">Bookings</button>
       <button class="tab" data-tab="vault">Knowledge Vault</button>
+      <button class="tab" data-tab="analytics">Analytics & QR</button>
+      <button class="tab" data-tab="team">Team & Channels</button>
+      <button class="tab" data-tab="billing">Billing</button>
       <button class="alt sm" id="refreshBtn" style="margin-left:auto">↻ Refresh</button>
     </div>
 
     <div id="tab-clients" class="grid two">
       <div>
-        <div class="card" style="padding:10px 12px">
-          <input id="searchQ" placeholder="Search name, phone, email, tags..." style="margin:0">
+        <div class="card row" style="padding:10px 12px">
+          <input id="searchQ" placeholder="Search name, phone, email, tags..." style="margin:0;flex:1">
+          <button class="alt sm" id="exportBtn">⬇ CSV</button>
         </div>
         <div id="clientsList"></div>
       </div>
       <div class="card" id="clientDetail">
-        <div class="mute">Select a client on the left to view contact details and chat history.</div>
+        <div class="mute">Select a client on the left to view contact details, chat history, and send live replies.</div>
       </div>
     </div>
 
-    <div id="tab-bookings" hidden>
-      <div class="card" id="bookingsList"></div>
-    </div>
+    <div id="tab-bookings" hidden><div class="card" id="bookingsList"></div></div>
 
     <div id="tab-vault" hidden>
       <div class="card">
         <h3 style="margin:0 0 8px">Add Knowledge Source</h3>
         <form id="vaultForm" class="row">
-          <input id="vTopic" placeholder="Topic (e.g. Packages)" style="flex:1;min-width:140px;margin:0" required>
-          <input id="vTitle" placeholder="Title" style="flex:1;min-width:140px;margin:0" required>
-          <input id="vUrl" placeholder="Website URL (https://...)" style="flex:2;min-width:200px;margin:0" required>
+          <input id="vTopic" placeholder="Topic (e.g. Packages)" style="flex:1;min-width:130px;margin:0" required>
+          <input id="vTitle" placeholder="Title" style="flex:1;min-width:130px;margin:0" required>
+          <input id="vUrl" placeholder="Website URL (https://...)" style="flex:2;min-width:180px;margin:0" required>
           <button type="submit">Add & Crawl</button>
         </form>
       </div>
       <div id="sourcesList"></div>
+    </div>
+
+    <div id="tab-analytics" hidden>
+      <div class="kpis" id="kpiGrid"></div>
+      <div class="grid two">
+        <div class="card">
+          <h3 style="margin:0 0 8px">QR Code for Your Talk Link</h3>
+          <p class="mute">Print or share this QR code on your brochure, desk, or social media.</p>
+          <img id="qrImg" alt="Talk Link QR Code" style="width:180px;height:180px;border:1px solid var(--line);border-radius:10px;display:block;margin-bottom:10px">
+          <a id="qrDl" download="psm-talk-qr.png"><button class="alt sm" type="button">Download QR PNG</button></a>
+        </div>
+        <div class="card">
+          <h3 style="margin:0 0 8px">Website Floating Chat Widget</h3>
+          <p class="mute">Paste this script tag before &lt;/body&gt; on your website (e.g., swaaholidays.com):</p>
+          <code id="widgetCode"></code>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-team" hidden>
+      <div class="grid two">
+        <div class="card">
+          <h3 style="margin:0 0 8px">Team Members</h3>
+          <form id="teamForm" class="row" style="margin-bottom:10px">
+            <input id="tName" placeholder="Name" style="flex:1;margin:0" required>
+            <input id="tUser" placeholder="Username" style="flex:1;margin:0" required>
+            <input id="tPass" type="password" placeholder="Password" style="flex:1;margin:0" required>
+            <select id="tRole" style="width:auto;margin:0"><option value="worker">worker</option><option value="receptionist">receptionist</option><option value="manager">manager</option><option value="marketing">marketing</option><option value="viewer">viewer</option></select>
+            <button type="submit">Add</button>
+          </form>
+          <div id="teamList"></div>
+        </div>
+        <div class="card">
+          <h3 style="margin:0 0 8px">WhatsApp / FB / IG Credentials</h3>
+          <form id="metaForm">
+            <input id="mWaPhone" placeholder="WhatsApp Phone Number ID">
+            <input id="mWaTok" placeholder="WhatsApp Cloud Token">
+            <input id="mPageId" placeholder="Facebook Page ID">
+            <input id="mPageTok" placeholder="Facebook / IG Page Access Token">
+            <input id="mIgId" placeholder="Instagram Business Account ID">
+            <button type="submit" style="margin-top:10px">Save Channel Keys</button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-billing" hidden>
+      <div class="card">
+        <h3 style="margin:0 0 8px">Upgrade or Renew Plan</h3>
+        <div class="row">
+          <select id="bPlan" style="width:auto;margin:0"><option value="starter">Starter</option><option value="business" selected>Business</option><option value="enterprise">Enterprise</option></select>
+          <select id="bCycle" style="width:auto;margin:0"><option value="monthly">Monthly</option><option value="yearly">Yearly (2 Months Free)</option></select>
+          <select id="bCur" style="width:auto;margin:0"><option value="INR">INR</option><option value="NPR">NPR</option><option value="USD">USD</option></select>
+          <button id="payBtn" type="button">Proceed to Checkout</button>
+        </div>
+        <div id="payMsg" class="mute" style="margin-top:8px"></div>
+      </div>
+      <div class="card">
+        <h3 style="margin:0 0 8px">Invoices & Receipts</h3>
+        <div id="invList"></div>
+      </div>
     </div>
   </div>
 </div>
@@ -124,10 +190,46 @@ button.sm{padding:6px 10px;font-size:13px}
       $('loginBox').hidden = true; $('appBox').hidden = false; $('hdrActions').hidden = false;
       $('orgName').textContent = (me.org && me.org.name) || 'Business Dashboard';
       $('orgSub').textContent = me.name + ' (' + me.role + ') · Plan: ' + ((me.features && me.features.plan) || 'trial');
-      if(me.org && me.org.slug) $('talkHref').href = '/b/' + me.org.slug;
-      drawClients(); drawBookings(bookings); drawSources(sources);
+      if(me.org && me.org.slug){
+        $('talkHref').href = '/b/' + me.org.slug;
+        $('qrImg').src = '/qr?slug=' + encodeURIComponent(me.org.slug);
+        $('qrDl').href = '/qr?slug=' + encodeURIComponent(me.org.slug);
+        $('widgetCode').textContent = '<script src="' + location.origin + '/widget.js" data-slug="' + me.org.slug + '"></' + 'script>';
+      }
+      drawClients(); drawBookings(bookings); drawSources(sources); drawAnalytics(bookings);
       if(selectedId) openClient(selectedId);
+      loadTeamAndBilling();
     }).catch(function(e){ showLogin(); $('loginErr').textContent = e.message; $('loginErr').hidden = false; });
+  }
+
+  function loadTeamAndBilling(){
+    api('/team').then(function(list){
+      $('teamList').innerHTML = list.map(function(m){
+        return '<div class="item" style="cursor:default;display:flex;justify-content:space-between;align-items:center"><div><b>'+esc(m.name)+'</b> <span class="badge">'+esc(m.role)+'</span><div class="mute">@'+esc(m.username)+'</div></div>' +
+          (m.role!=='owner'?'<button class="alt sm" onclick="delMember('+m.id+')">Remove</button>':'')+'</div>';
+      }).join('');
+    }).catch(function(){});
+    api('/meta/channels').then(function(c){
+      $('mWaPhone').value=c.wa_phone_id||''; $('mWaTok').value=c.wa_token||'';
+      $('mPageId').value=c.page_id||''; $('mPageTok').value=c.page_token||''; $('mIgId').value=c.ig_id||'';
+    }).catch(function(){});
+    api('/invoices').then(function(list){
+      $('invList').innerHTML = list.map(function(i){
+        return '<div class="item" style="cursor:default;display:flex;justify-content:space-between;align-items:center"><div><b>#'+i.id+' · '+esc(i.plan).toUpperCase()+'</b> ('+esc(i.currency)+' '+i.amount+')<div class="mute">'+esc(i.provider)+' · '+esc(i.status)+' · '+new Date(i.created_at).toLocaleDateString()+'</div></div>' +
+          '<a href="/invoices/'+i.id+'/receipt?token='+encodeURIComponent(token)+'" target="_blank"><button class="alt sm" type="button">Receipt</button></a></div>';
+      }).join('') || '<div class="mute">No invoices yet.</div>';
+    }).catch(function(){});
+  }
+  window.delMember = function(id){ api('/team/' + id, { method:'DELETE' }).then(loadTeamAndBilling).catch(function(e){ alert(e.message); }); };
+
+  function drawAnalytics(bookings){
+    var needs = clients.filter(function(c){ return c.status === 'Needs human'; }).length;
+    var booked = clients.filter(function(c){ return c.status === 'Booked'; }).length;
+    $('kpiGrid').innerHTML =
+      '<div class="kpi"><small class="mute">Total Leads</small><b>'+clients.length+'</b></div>' +
+      '<div class="kpi"><small class="mute">Needs Human</small><b>'+needs+'</b></div>' +
+      '<div class="kpi"><small class="mute">Booked Leads</small><b>'+booked+'</b></div>' +
+      '<div class="kpi"><small class="mute">Total Bookings</small><b>'+bookings.length+'</b></div>';
   }
 
   function drawClients(){
@@ -161,12 +263,20 @@ button.sm{padding:6px 10px;font-size:13px}
         '<select id="stSel" style="width:auto;margin:0;padding:5px 8px">' + statuses.map(function(s){ return '<option'+(s===c.status?' selected':'')+'>'+s+'</option>'; }).join('') + '</select></div>' +
         '<div class="mute" style="margin:6px 0 10px">Phone: '+esc(c.phone||'—')+' · Email: '+esc(c.email||'—')+' · Source: '+esc(c.source||'web')+'</div>' +
         (c.tags ? '<div style="margin-bottom:10px"><span class="badge">'+esc(c.tags)+'</span></div>' : '') +
-        '<div style="border-top:1px solid var(--line);padding-top:10px;max-height:380px;overflow:auto">' +
+        '<div style="border-top:1px solid var(--line);padding-top:10px;max-height:320px;overflow:auto">' +
           (msgs.length ? msgs.map(function(m){ return '<div class="msg '+esc(m.role)+'">'+esc(m.text)+'</div>'; }).join('') : '<div class="mute">No messages yet.</div>') +
-        '</div>';
+        '</div>' +
+        '<form id="replyForm" class="row" style="margin-top:10px"><input id="replyInp" placeholder="Send live reply to customer..." style="flex:1;margin:0"><button type="submit">Send</button></form>';
       $('stSel').onchange = function(){
         var st = $('stSel').value;
         api('/clients/' + id, { method:'PUT', body: JSON.stringify({ status: st }) }).then(function(){ c.status = st; drawClients(); });
+      };
+      $('replyForm').onsubmit = function(e){
+        e.preventDefault();
+        var txt = $('replyInp').value.trim(); if(!txt) return;
+        api('/clients/' + id + '/send', { method:'POST', body: JSON.stringify({ text: txt }) })
+          .then(function(){ $('replyInp').value=''; openClient(id); })
+          .catch(function(err){ alert(err.message); });
       };
     });
   }
@@ -197,17 +307,42 @@ button.sm{padding:6px 10px;font-size:13px}
   $('logoutBtn').onclick = showLogin;
   $('refreshBtn').onclick = loadAll;
   $('searchQ').oninput = drawClients;
+  $('exportBtn').onclick = function(){ window.open('/clients/export?token=' + encodeURIComponent(token), '_blank'); };
   $('vaultForm').onsubmit = function(e){
     e.preventDefault();
     api('/sources', { method:'POST', body: JSON.stringify({ topic:$('vTopic').value, title:$('vTitle').value, url:$('vUrl').value, crawl:true }) })
       .then(function(){ $('vUrl').value=''; $('vTitle').value=''; return loadAll(); })
       .catch(function(err){ alert(err.message); });
   };
+  $('teamForm').onsubmit = function(e){
+    e.preventDefault();
+    api('/team', { method:'POST', body: JSON.stringify({ name:$('tName').value, username:$('tUser').value, password:$('tPass').value, role:$('tRole').value }) })
+      .then(function(){ $('tName').value=''; $('tUser').value=''; $('tPass').value=''; loadTeamAndBilling(); })
+      .catch(function(err){ alert(err.message); });
+  };
+  $('metaForm').onsubmit = function(e){
+    e.preventDefault();
+    api('/meta/channels', { method:'PUT', body: JSON.stringify({ wa_phone_id:$('mWaPhone').value, wa_token:$('mWaTok').value, page_id:$('mPageId').value, page_token:$('mPageTok').value, ig_id:$('mIgId').value }) })
+      .then(function(){ alert('Channel keys saved'); })
+      .catch(function(err){ alert(err.message); });
+  };
+  $('payBtn').onclick = function(){
+    api('/billing/checkout', { method:'POST', body: JSON.stringify({ plan:$('bPlan').value, cycle:$('bCycle').value, currency:$('bCur').value }) })
+      .then(function(d){
+        if(d.checkoutUrl) window.open(d.checkoutUrl, '_blank');
+        else if(d.demoConfirmUrl){
+          if(confirm('Demo Checkout: Confirm payment of ' + d.currency + ' ' + d.amount + ' to activate ' + $('bPlan').value + '?')){
+            api('/billing/demo-confirm', { method:'POST', body: JSON.stringify({ invoiceId: d.invoiceId }) }).then(loadAll);
+          }
+        }
+        $('payMsg').textContent = d.message || ('Checkout created: Invoice #' + d.invoiceId);
+      }).catch(function(err){ alert(err.message); });
+  };
   Array.from(document.querySelectorAll('.tab')).forEach(function(t){
     t.onclick = function(){
       curTab = t.getAttribute('data-tab');
       Array.from(document.querySelectorAll('.tab')).forEach(function(x){ x.classList.toggle('on', x===t); });
-      ['clients','bookings','vault'].forEach(function(k){ $('tab-'+k).hidden = k !== curTab; });
+      ['clients','bookings','vault','analytics','team','billing'].forEach(function(k){ $('tab-'+k).hidden = k !== curTab; });
     };
   });
 

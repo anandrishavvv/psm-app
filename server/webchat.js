@@ -60,7 +60,7 @@ form input{flex:1}.ic{width:44px;height:44px;border-radius:50%;border:1px solid 
   var CFG = ${cfg};
   var LANGS = [["English","en-US","English"],["नेपाली","ne-NP","Nepali"],["हिन्दी","hi-IN","Hindi"],["Español","es-ES","Spanish"],["Français","fr-FR","French"],["العربية","ar-SA","Arabic"],["中文","zh-CN","Chinese"]];
   var $ = function (id) { return document.getElementById(id); };
-  var lang = LANGS[0], topic = null, speak = true, busy = false, sess = null, rec = null;
+  var lang = LANGS[0], topic = null, speak = true, busy = false, sess = null, rec = null, lastId = 0, poller = null;
   var KEY = "td:" + CFG.slug;
   try { sess = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {}
 
@@ -78,8 +78,10 @@ form input{flex:1}.ic{width:44px;height:44px;border-radius:50%;border:1px solid 
     var items = [{ label: "Everything", t: null }].concat(CFG.topics.map(function (t) { return { label: t, t: t }; }));
     chips($("topics"), items, function (i) { return i.t === topic; }, function (i) { topic = i.t; drawTopics(); });
   }
-  function say(text, me) {
+  function say(text, me, id) {
+    if (id && id > lastId) lastId = id;
     var d = document.createElement("div"); d.className = "b " + (me ? "me" : "bot"); d.textContent = text;
+    if (id) d.setAttribute("data-mid", String(id));
     $("log").appendChild(d); d.scrollIntoView({ block: "end" }); return d;
   }
   function post(path, body) {
@@ -87,9 +89,24 @@ form input{flex:1}.ic{width:44px;height:44px;border-radius:50%;border:1px solid 
     return fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || "Something went wrong"); return j; }); });
   }
+  function poll() {
+    if (!sess || busy) return;
+    fetch("/web/messages?slug=" + encodeURIComponent(CFG.slug) + "&id=" + sess.id + "&key=" + encodeURIComponent(sess.key) + "&after=" + lastId)
+      .then(function (r) { return r.ok ? r.json() : []; })
+      .then(function (rows) {
+        (rows || []).forEach(function (m) {
+          if (m.id > lastId && !$("log").querySelector('[data-mid="' + m.id + '"]')) {
+            if (m.role === "staff" || m.role === "bot") say((m.role === "staff" ? "Team: " : "") + m.text, false, m.id);
+            else if (m.role === "user") say(m.text, true, m.id);
+          }
+        });
+      }).catch(function () {});
+  }
   function open() {
     $("start").hidden = true; $("chat").hidden = false; $("f").hidden = false; drawTopics();
     if (!$("log").children.length) say("Hello! Ask me anything about " + CFG.name + ".", false);
+    poll();
+    if (!poller) poller = setInterval(poll, 4000);
   }
   $("begin").onclick = function () {
     var name = $("name").value.trim(); if (!name) { $("name").focus(); return; }
