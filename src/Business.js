@@ -207,7 +207,7 @@ function ClientModal({ c, role, onClose }) {
           {!ro && (
             <>
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Field style={{ flex: 1, marginBottom: 0 }} placeholder="Reply on WhatsApp, Messenger or Instagram" value={reply} onChangeText={setReply} />
+            <Field style={{ flex: 1, marginBottom: 0 }} placeholder="Reply live (Web, WhatsApp, FB, IG)..." value={reply} onChangeText={setReply} />
             <Btn t="Send" onPress={send} style={{ marginTop: 0 }} />
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 10 }}>
