@@ -15,6 +15,7 @@ export const LANGS = [
   { name: 'Français', code: 'fr-FR', ai: 'French' },
   { name: 'العربية', code: 'ar-SA', ai: 'Arabic' },
   { name: '中文', code: 'zh-CN', ai: 'Chinese' },
+  { name: 'ދިވެހި', code: 'dv-MV', ai: 'Dhivehi' },
 ];
 
 export const STATUSES = ['New', 'Talking', 'Needs human', 'Booked', 'Closed'];

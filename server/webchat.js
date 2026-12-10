@@ -62,7 +62,7 @@ form input{flex:1}.ic{width:44px;height:44px;border-radius:50%;border:1px solid 
 <script>
 (function () {
   var CFG = ${cfg};
-  var LANGS = [["English","en-US","English"],["नेपाली","ne-NP","Nepali"],["हिन्दी","hi-IN","Hindi"],["Español","es-ES","Spanish"],["Français","fr-FR","French"],["العربية","ar-SA","Arabic"],["中文","zh-CN","Chinese"]];
+  var LANGS = [["English","en-US","English"],["नेपाली","ne-NP","Nepali"],["हिन्दी","hi-IN","Hindi"],["Español","es-ES","Spanish"],["Français","fr-FR","French"],["العربية","ar-SA","Arabic"],["中文","zh-CN","Chinese"],["ދިވެހި","dv-MV","Dhivehi"]];
   var $ = function (id) { return document.getElementById(id); };
   var lang = LANGS[0], topic = null, speak = true, busy = false, sess = null, rec = null, lastId = 0, poller = null;
   var KEY = "td:" + CFG.slug;
