@@ -361,6 +361,14 @@ function MoreTab({ me, refresh, onSignOut }) {
   const [pw, setPw] = useState({ current: '', password: '' });
   const [cm, setCm] = useState({ on: false, dm: true });
   const saveCm = async (next) => { const prev = cm; setCm(next); try { await api('/settings/comments', 'PUT', next); } catch (e) { setCm(prev); Alert.alert(e.message); } };
+  const upgradePlan = async (plan) => {
+    try {
+      const r = await api('/billing/checkout', 'POST', { plan, cycle: 'monthly', currency: 'INR', provider: 'auto' });
+      if (r.checkoutUrl) return Linking.openURL(r.checkoutUrl);
+      if (r.upiUri) return Alert.alert('UPI Payment', `Pay ${r.currency} ${r.amount} to ${r.upiId} (Ref: ${r.ref}).`, [{ text: 'Open UPI App', onPress: () => Linking.openURL(r.upiUri) }, { text: 'OK' }]);
+      Alert.alert('Upgrade initiated', `Invoice #${r.invoiceId} created (${r.currency} ${r.amount}). Complete payment in your web dashboard.`);
+    } catch (e) { Alert.alert(e.message); }
+  };
   const loadTeam = () => lead && api('/team').then(setTeam).catch(() => {});
   useEffect(() => { if (owner) api('/settings').then((r) => { setInfo(r.info); if (r.comments) setCm(r.comments); }).catch(() => {}); loadTeam(); }, []);
   const f = me.features;
@@ -386,7 +394,12 @@ function MoreTab({ me, refresh, onSignOut }) {
               <Text style={s.rowSub}>{f.roles.length > 1 ? 'team roles, ' : ''}{f.channels ? 'WhatsApp, Messenger, Instagram, ' : ''}{f.comments ? 'comment replies, ' : ''}{f.leadCapture ? 'contact capture, ' : ''}{f.chatSearch ? 'chat search, ' : ''}{f.crawl ? 'whole-site reading' : 'single pages only'}</Text>
             </View>
           </View>
-          <Btn ghost t="Change plan" onPress={() => Linking.openURL(UPGRADE_URL)} />
+          <Btn ghost t="Upgrade / Change plan" onPress={() => Alert.alert('Choose Plan', 'Select a plan to upgrade:', [
+            { text: 'Starter (₹2,000/mo)', onPress: () => upgradePlan('starter') },
+            { text: 'Business (₹4,500/mo)', onPress: () => upgradePlan('business') },
+            { text: 'Open Web Billing', onPress: () => Linking.openURL(UPGRADE_URL) },
+            { text: 'Cancel', style: 'cancel' },
+          ])} />
 
           <Text style={s.h2}>Business info</Text>
           <Text style={s.sub}>Name, services, prices, hours, location, how to book. The assistant answers your clients from this and from your vault.</Text>
@@ -413,6 +426,7 @@ function MoreTab({ me, refresh, onSignOut }) {
           <Field editable={false} selectTextOnFocus value={`${API_URL}/b/${me.org.slug}`} />
           <Btn t="Share link" onPress={() => Share.share({ message: `Ask us anything: ${API_URL}/b/${me.org.slug}` })} />
           <Btn ghost t="Open the page" onPress={() => Linking.openURL(`${API_URL}/b/${me.org.slug}`)} />
+          <Btn ghost t="View QR code" onPress={() => Linking.openURL(`${API_URL}/qr?slug=${me.org.slug}`)} />
         </>
       )}
 

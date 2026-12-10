@@ -98,6 +98,44 @@ async function createCheckout(org, { plan = 'business', currency = 'INR', provid
     return { invoiceId, provider: 'khalti', checkoutUrl: d.payment_url, amount, currency: cur };
   }
 
+  // eSewa ePay v2 (Nepal)
+  if (chosen === 'esewa' && process.env.ESEWA_MERCHANT_CODE && process.env.ESEWA_SECRET_KEY) {
+    const txUuid = `PSM-${invoiceId}-${Date.now()}`;
+    const total = String(amount);
+    const msg = `total_amount=${total},transaction_uuid=${txUuid},product_code=${process.env.ESEWA_MERCHANT_CODE}`;
+    const sig = crypto.createHmac('sha256', process.env.ESEWA_SECRET_KEY).update(msg).digest('base64');
+    const esewaBase = process.env.ESEWA_TEST === 'true' ? 'https://rc-epay.esewa.com.np' : 'https://epay.esewa.com.np';
+    db.prepare('update invoices set provider_ref=? where id=?').run(txUuid, invoiceId);
+    return {
+      invoiceId,
+      provider: 'esewa',
+      esewaUrl: `${esewaBase}/api/epay/main/v2/form`,
+      formFields: {
+        amount: total,
+        tax_amount: '0',
+        total_amount: total,
+        transaction_uuid: txUuid,
+        product_code: process.env.ESEWA_MERCHANT_CODE,
+        product_service_charge: '0',
+        product_delivery_charge: '0',
+        success_url: `${baseUrl}/billing/esewa/callback?invoice=${invoiceId}`,
+        failure_url: `${baseUrl}/dashboard?paid=0`,
+        signed_field_names: 'total_amount,transaction_uuid,product_code',
+        signature: sig,
+      },
+      amount,
+      currency: cur,
+    };
+  }
+
+  // UPI / Bank Transfer Manual Payment (works immediately without gateway KYC)
+  if (chosen === 'upi_manual') {
+    const upiId = process.env.UPI_ID || 'your-upi-id@bank';
+    const upiName = process.env.UPI_NAME || 'PSM APP';
+    const upiUri = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(upiName)}&am=${amount}&cu=INR&tn=${encodeURIComponent(ref)}`;
+    return { invoiceId, provider: 'upi_manual', ref, upiId, upiUri, amount, currency: cur };
+  }
+
   // Fallback / Demo Instant Checkout URL
   return {
     invoiceId,
@@ -106,7 +144,7 @@ async function createCheckout(org, { plan = 'business', currency = 'INR', provid
     amount,
     currency: cur,
     demoConfirmUrl: `/billing/demo-confirm?invoice=${invoiceId}`,
-    message: 'Payment gateway keys not configured; use demoConfirmUrl or mark paid in /superadmin.',
+    message: 'Payment gateway keys not configured; use UPI Manual or mark paid in /superadmin.',
   };
 }
 
@@ -143,8 +181,29 @@ router.get('/billing/khalti/callback', async (req, res) => {
   res.redirect('/dashboard');
 });
 
+// eSewa callback
+router.get('/billing/esewa/callback', (req, res) => {
+  const invId = Number(req.query.invoice);
+  try {
+    const decoded = req.query.data ? JSON.parse(Buffer.from(String(req.query.data), 'base64').toString('utf8')) : {};
+    if (decoded.status === 'COMPLETE' && invId) activatePlan(invId, decoded.transaction_code || decoded.transaction_uuid);
+  } catch {}
+  res.redirect('/dashboard');
+});
+
+// Submit UTR / Bank / UPI Reference for Super Admin approval
+router.post('/billing/submit-utr', (req, res) => {
+  const { invoiceId, utr } = req.body || {};
+  const ref = String(utr || '').trim().slice(0, 80);
+  if (!invoiceId || !ref) return res.status(400).json({ error: 'Enter UTR / Transaction reference' });
+  db.prepare("update invoices set status='submitted', provider_ref=? where id=? and status='pending'").run(ref, Number(invoiceId));
+  db.logAudit(0, 'billing', `UTR submitted for Invoice #${invoiceId}: ${ref}`);
+  res.json({ ok: true });
+});
+
 // Demo/Test confirmation endpoint (when no live gateway keys are set)
 router.post('/billing/demo-confirm', (req, res) => {
+  if (process.env.ALLOW_DEMO_BILLING === 'false') return res.status(403).json({ error: 'Demo billing disabled in production' });
   try {
     const inv = activatePlan(Number(req.body.invoiceId || req.query.invoice), 'DEMO-' + Date.now());
     res.json({ ok: true, invoice: inv });

@@ -2,6 +2,7 @@
 const express = require('express');
 const db = require('./db');
 const plans = require('./plans');
+const { activatePlan } = require('./billing');
 
 const router = express.Router();
 
@@ -50,6 +51,13 @@ router.put('/admin/org-status', checkAdmin, (req, res) => {
   db.prepare('update orgs set suspended=? where id=?').run(suspended ? 1 : 0, Number(org_id));
   db.logAudit(Number(org_id), 'admin', suspended ? 'Business suspended' : 'Business activated');
   res.json({ ok: true });
+});
+
+router.post('/admin/invoices/:id/approve', checkAdmin, (req, res) => {
+  try {
+    const inv = activatePlan(Number(req.params.id), req.body?.ref || undefined);
+    res.json({ ok: true, invoice: inv });
+  } catch (e) { res.status(400).json({ error: e.message }); }
 });
 
 router.put('/admin/meta/:orgId', checkAdmin, (req, res) => {
@@ -143,13 +151,14 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:10px 8px;
           '</td></tr>';
       }).join('');
       $('invBody').innerHTML = d.invoices.map(function(i){
-        return '<tr><td>#'+i.id+'</td><td>'+(i.org_name||i.org_id)+'</td><td>'+i.plan+'</td><td>'+i.currency+' '+i.amount+'</td><td>'+i.provider+'</td><td>'+i.status+'</td><td><a href="/invoices/'+i.id+'/receipt?key='+encodeURIComponent(key)+'" target="_blank">View</a></td></tr>';
+        return '<tr><td>#'+i.id+'</td><td>'+(i.org_name||i.org_id)+'</td><td>'+i.plan+'</td><td>'+i.currency+' '+i.amount+'</td><td>'+i.provider+' ('+(i.provider_ref||'')+')</td><td>'+i.status+'</td><td style="display:flex;gap:6px"><a href="/invoices/'+i.id+'/receipt?key='+encodeURIComponent(key)+'" target="_blank">View</a>'+(i.status!=='paid'?'<button onclick="approveInv('+i.id+')">Approve</button>':'')+'</td></tr>';
       }).join('') || '<tr><td colspan="7">No invoices yet.</td></tr>';
       $('logsBox').innerHTML = d.logs.map(function(l){ return '<div>['+new Date(l.created_at).toLocaleString()+'] ('+l.kind+') '+l.message+'</div>'; }).join('') || 'No logs yet.';
     }).catch(function(e){ $('err').textContent = e.message; $('authBox').hidden=false; $('mainBox').hidden=true; });
   }
   window.setPlan = function(id, plan, days){ req('/admin/org-plan',{method:'PUT',body:JSON.stringify({org_id:id,plan:plan,days:days})}).then(load); };
   window.toggleSus = function(id, s){ req('/admin/org-status',{method:'PUT',body:JSON.stringify({org_id:id,suspended:s})}).then(load); };
+  window.approveInv = function(id){ req('/admin/invoices/'+id+'/approve',{method:'POST',body:JSON.stringify({})}).then(load); };
   $('goBtn').onclick = function(){ key = $('akey').value.trim(); sessionStorage.setItem('psm_akey', key); load(); };
   $('refBtn').onclick = load;
   $('outBtn').onclick = function(){ sessionStorage.removeItem('psm_akey'); location.reload(); };

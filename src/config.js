@@ -4,6 +4,8 @@ export const API_URL = 'https://psm-app-g2eu.onrender.com';
 export const UPGRADE_URL = 'https://psm-app-g2eu.onrender.com/dashboard';
 // RevenueCat public SDK keys for Personal Plus (revenuecat.com).
 export const RC_KEYS = { ios: '', android: '' };
+// Set to true only for offline sample-data demos. Keep false for production releases.
+export const SHOW_DEMO = false;
 
 export const LANGS = [
   { name: 'English', code: 'en-US', ai: 'English' },

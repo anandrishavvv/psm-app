@@ -162,9 +162,14 @@ code{background:var(--mist);padding:3px 6px;border-radius:6px;font-size:12px;dis
           <select id="bPlan" style="width:auto;margin:0"><option value="starter">Starter</option><option value="business" selected>Business</option><option value="enterprise">Enterprise</option></select>
           <select id="bCycle" style="width:auto;margin:0"><option value="monthly">Monthly</option><option value="yearly">Yearly (2 Months Free)</option></select>
           <select id="bCur" style="width:auto;margin:0"><option value="INR">INR</option><option value="NPR">NPR</option><option value="USD">USD</option></select>
+          <select id="bProv" style="width:auto;margin:0"><option value="auto">Auto (Card / Gateway)</option><option value="upi_manual">UPI / Bank Transfer</option><option value="razorpay">Razorpay</option><option value="khalti">Khalti (Nepal)</option><option value="esewa">eSewa (Nepal)</option><option value="stripe">Stripe</option></select>
           <button id="payBtn" type="button">Proceed to Checkout</button>
         </div>
         <div id="payMsg" class="mute" style="margin-top:8px"></div>
+        <div id="upiBox" hidden style="margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:10px">
+          <div id="upiInfo" style="margin-bottom:8px;font-weight:600"></div>
+          <div class="row"><input id="utrInp" placeholder="Enter UPI / Bank Transaction Ref (UTR)" style="flex:1;margin:0"><button id="utrBtn" type="button">Submit UTR</button></div>
+        </div>
       </div>
       <div class="card">
         <h3 style="margin:0 0 8px">Invoices & Receipts</h3>
@@ -352,17 +357,35 @@ code{background:var(--mist);padding:3px 6px;border-radius:6px;font-size:12px;dis
       .then(function(){ alert('White-label branding saved!'); })
       .catch(function(err){ alert(err.message); });
   };
+  var activeInvId = null;
   $('payBtn').onclick = function(){
-    api('/billing/checkout', { method:'POST', body: JSON.stringify({ plan:$('bPlan').value, cycle:$('bCycle').value, currency:$('bCur').value }) })
+    $('upiBox').hidden = true;
+    api('/billing/checkout', { method:'POST', body: JSON.stringify({ plan:$('bPlan').value, cycle:$('bCycle').value, currency:$('bCur').value, provider:$('bProv').value }) })
       .then(function(d){
+        activeInvId = d.invoiceId;
         if(d.checkoutUrl) window.open(d.checkoutUrl, '_blank');
+        else if(d.esewaUrl && d.formFields){
+          var f = document.createElement('form'); f.method='POST'; f.action=d.esewaUrl; f.target='_blank';
+          Object.keys(d.formFields).forEach(function(k){ var i=document.createElement('input'); i.type='hidden'; i.name=k; i.value=d.formFields[k]; f.appendChild(i); });
+          document.body.appendChild(f); f.submit(); f.remove();
+        }
+        else if(d.provider === 'upi_manual'){
+          $('upiBox').hidden = false;
+          $('upiInfo').innerHTML = 'Pay <b>'+d.currency+' '+d.amount+'</b> to UPI ID: <b>'+esc(d.upiId)+'</b> (Ref: '+esc(d.ref)+') · <a href="'+esc(d.upiUri)+'">Open UPI App</a>';
+        }
         else if(d.demoConfirmUrl){
-          if(confirm('Demo Checkout: Confirm payment of ' + d.currency + ' ' + d.amount + ' to activate ' + $('bPlan').value + '?')){
+          if(confirm('Test Checkout: Confirm payment of ' + d.currency + ' ' + d.amount + ' to activate ' + $('bPlan').value + '?')){
             api('/billing/demo-confirm', { method:'POST', body: JSON.stringify({ invoiceId: d.invoiceId }) }).then(loadAll);
           }
         }
         $('payMsg').textContent = d.message || ('Checkout created: Invoice #' + d.invoiceId);
       }).catch(function(err){ alert(err.message); });
+  };
+  $('utrBtn').onclick = function(){
+    var utr = $('utrInp').value.trim(); if(!utr || !activeInvId) return;
+    api('/billing/submit-utr', { method:'POST', body: JSON.stringify({ invoiceId: activeInvId, utr: utr }) })
+      .then(function(){ $('utrInp').value=''; $('upiBox').hidden=true; alert('UTR submitted! Plan will activate once approved.'); loadAll(); })
+      .catch(function(err){ alert(err.message); });
   };
   Array.from(document.querySelectorAll('.tab')).forEach(function(t){
     t.onclick = function(){

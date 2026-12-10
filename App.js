@@ -3,6 +3,7 @@ import { View, Text, TouchableOpacity, ScrollView, Alert, SafeAreaView, StatusBa
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { api, setToken } from './src/api';
+import { SHOW_DEMO } from './src/config';
 import { C, s, Btn, Field } from './src/ui';
 import Personal from './src/Personal';
 import Business from './src/Business';
@@ -151,7 +152,7 @@ function Auth({ onDone, onDemo, initial }) {
           <Btn t="Sign in with Password" onPress={() => setMode('signin')} />
           <Btn ghost t="Create a free personal account" onPress={() => setMode('personal')} />
           <Btn ghost t="Register a business (14-day trial)" onPress={() => setMode('business')} />
-          <Btn ghost t="Try the demo (no sign-up)" onPress={() => setMode('demo')} />
+          {SHOW_DEMO && <Btn ghost t="Try the demo (no sign-up)" onPress={() => setMode('demo')} />}
         </View>
 
         <View style={{ borderTopWidth: 1, borderTopColor: C.line, paddingTop: 14, marginTop: 22 }}>
