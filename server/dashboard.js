@@ -77,6 +77,7 @@ code{background:var(--mist);padding:3px 6px;border-radius:6px;font-size:12px;dis
       <div>
         <div class="card row" style="padding:10px 12px">
           <input id="searchQ" placeholder="Search name, phone, email, tags..." style="margin:0;flex:1">
+          <button class="sm" id="addClientBtn" type="button">+ Add</button>
           <button class="alt sm" id="exportBtn">⬇ CSV</button>
         </div>
         <div id="clientsList"></div>
@@ -89,14 +90,26 @@ code{background:var(--mist);padding:3px 6px;border-radius:6px;font-size:12px;dis
     <div id="tab-bookings" hidden><div class="card" id="bookingsList"></div></div>
 
     <div id="tab-vault" hidden>
-      <div class="card">
-        <h3 style="margin:0 0 8px">Add Knowledge Source</h3>
-        <form id="vaultForm" class="row">
-          <input id="vTopic" placeholder="Topic (e.g. Packages)" style="flex:1;min-width:130px;margin:0" required>
-          <input id="vTitle" placeholder="Title" style="flex:1;min-width:130px;margin:0" required>
-          <input id="vUrl" placeholder="Website URL (https://...)" style="flex:2;min-width:180px;margin:0" required>
-          <button type="submit">Add & Crawl</button>
-        </form>
+      <div class="grid two">
+        <div class="card">
+          <h3 style="margin:0 0 8px">Add Website URL (Auto-Crawl)</h3>
+          <form id="vaultForm">
+            <input id="vTopic" placeholder="Topic (e.g. Packages)" required>
+            <input id="vTitle" placeholder="Title (e.g. Nepal Tours)" required>
+            <input id="vUrl" placeholder="Website URL (https://...)" required>
+            <button type="submit" style="margin-top:10px">Add &amp; Crawl</button>
+          </form>
+        </div>
+        <div class="card">
+          <h3 style="margin:0 0 8px">Upload Text / File (.txt, .md, .csv)</h3>
+          <form id="vaultTextForm">
+            <input id="vtTopic" placeholder="Topic (e.g. Pricing / FAQ)" required>
+            <input id="vtTitle" placeholder="Title" required>
+            <input id="vtFile" type="file" accept=".txt,.md,.csv,.json" style="margin-top:6px">
+            <textarea id="vtBody" rows="3" placeholder="Paste brochure, prices, services, or upload a text file above..." required></textarea>
+            <button type="submit" style="margin-top:10px">Upload to Vault</button>
+          </form>
+        </div>
       </div>
       <div id="sourcesList"></div>
     </div>
@@ -142,6 +155,13 @@ code{background:var(--mist);padding:3px 6px;border-radius:6px;font-size:12px;dis
             <button type="submit" style="margin-top:10px">Save Channel Keys</button>
           </form>
         </div>
+      </div>
+      <div class="card">
+        <h3 style="margin:0 0 8px">Business Info (AI Knowledge Base)</h3>
+        <form id="infoForm">
+          <textarea id="bizInfo" rows="4" placeholder="Business name, services, prices, hours, location..."></textarea>
+          <button type="submit" style="margin-top:8px">Save Business Info</button>
+        </form>
       </div>
       <div class="card">
         <h3 style="margin:0 0 8px">White-Label Branding (Chat Link &amp; Widget)</h3>
@@ -232,6 +252,7 @@ code{background:var(--mist);padding:3px 6px;border-radius:6px;font-size:12px;dis
       $('brColor').value=b.color||'#12343B'; $('brAccent').value=b.accent||'#E8A317';
       $('brLogo').value=b.logoUrl||''; $('brWelcome').value=b.welcome||'';
     }).catch(function(){});
+    api('/settings').then(function(st){ $('bizInfo').value = st.info || ''; }).catch(function(){});
     api('/invoices').then(function(list){
       $('invList').innerHTML = list.map(function(i){
         return '<div class="item" style="cursor:default;display:flex;justify-content:space-between;align-items:center"><div><b>#'+i.id+' · '+esc(i.plan).toUpperCase()+'</b> ('+esc(i.currency)+' '+i.amount+')<div class="mute">'+esc(i.provider)+' · '+esc(i.status)+' · '+new Date(i.created_at).toLocaleDateString()+'</div></div>' +
@@ -280,13 +301,27 @@ code{background:var(--mist);padding:3px 6px;border-radius:6px;font-size:12px;dis
       var statuses = ['New','Talking','Needs human','Booked','Closed'];
       $('clientDetail').innerHTML =
         '<div class="row" style="justify-content:space-between"><h3 style="margin:0">'+esc(c.name)+'</h3>' +
-        '<select id="stSel" style="width:auto;margin:0;padding:5px 8px">' + statuses.map(function(s){ return '<option'+(s===c.status?' selected':'')+'>'+s+'</option>'; }).join('') + '</select></div>' +
+        '<div class="row"><button type="button" id="editClBtn" class="alt sm">Edit</button>' +
+        '<select id="stSel" style="width:auto;margin:0;padding:5px 8px">' + statuses.map(function(s){ return '<option'+(s===c.status?' selected':'')+'>'+s+'</option>'; }).join('') + '</select></div></div>' +
         '<div class="mute" style="margin:6px 0 10px">Phone: '+esc(c.phone||'—')+' · Email: '+esc(c.email||'—')+' · Source: '+esc(c.source||'web')+'</div>' +
+        '<div id="editClBox" hidden style="padding:10px;border:1px solid var(--line);border-radius:10px;margin-bottom:10px">' +
+          '<input id="ecName" placeholder="Name" value="'+esc(c.name)+'">' +
+          '<input id="ecPhone" placeholder="Phone / WhatsApp" value="'+esc(c.phone||'')+'">' +
+          '<input id="ecEmail" placeholder="Email" value="'+esc(c.email||'')+'">' +
+          '<input id="ecTags" placeholder="Tags (comma separated)" value="'+esc(c.tags||'')+'">' +
+          '<textarea id="ecNotes" rows="2" placeholder="Notes">'+esc(c.notes||'')+'</textarea>' +
+          '<button type="button" id="ecSave" class="sm" style="margin-top:6px">Save Client</button>' +
+        '</div>' +
         (c.tags ? '<div style="margin-bottom:10px"><span class="badge">'+esc(c.tags)+'</span></div>' : '') +
-        '<div style="border-top:1px solid var(--line);padding-top:10px;max-height:320px;overflow:auto">' +
+        '<div style="border-top:1px solid var(--line);padding-top:10px;max-height:300px;overflow:auto">' +
           (msgs.length ? msgs.map(function(m){ return '<div class="msg '+esc(m.role)+'">'+esc(m.text)+'</div>'; }).join('') : '<div class="mute">No messages yet.</div>') +
         '</div>' +
         '<form id="replyForm" class="row" style="margin-top:10px"><input id="replyInp" placeholder="Send live reply to customer..." style="flex:1;margin:0"><button type="submit">Send</button><button type="button" id="fuBtn" class="alt">Follow-up</button></form>';
+      $('editClBtn').onclick = function(){ $('editClBox').hidden = !$('editClBox').hidden; };
+      $('ecSave').onclick = function(){
+        api('/clients/' + id, { method:'PUT', body: JSON.stringify({ name:$('ecName').value, phone:$('ecPhone').value, email:$('ecEmail').value, tags:$('ecTags').value, notes:$('ecNotes').value }) })
+          .then(function(){ loadAll(); }).catch(function(err){ alert(err.message); });
+      };
       $('stSel').onchange = function(){
         var st = $('stSel').value;
         api('/clients/' + id, { method:'PUT', body: JSON.stringify({ status: st }) }).then(function(){ c.status = st; drawClients(); });
@@ -318,10 +353,17 @@ code{background:var(--mist);padding:3px 6px;border-radius:6px;font-size:12px;dis
   function drawSources(list){
     if(!list.length){ $('sourcesList').innerHTML = '<div class="card mute">No sources in vault yet.</div>'; return; }
     $('sourcesList').innerHTML = list.map(function(s){
-      return '<div class="card" style="padding:12px"><div class="row" style="justify-content:space-between"><b>'+esc(s.title)+'</b><span class="badge">'+esc(s.status)+' ('+s.pages+' pages)</span></div>' +
-        '<div class="mute">'+esc(s.topic)+(s.url?' · '+esc(s.url):'')+'</div></div>';
+      return '<div class="card" style="padding:12px"><div class="row" style="justify-content:space-between"><div><b>'+esc(s.title)+'</b> <span class="badge">'+esc(s.status)+' ('+s.pages+' pages)</span><div class="mute">'+esc(s.topic)+(s.url?' · '+esc(s.url):'')+'</div></div>' +
+        '<div class="row">' +
+          (s.url?'<button class="alt sm" onclick="refSrc('+s.id+')">↻ Re-crawl</button>':'') +
+          '<button class="alt sm" onclick="pubSrc('+s.id+','+(s.public?0:1)+')">'+(s.public?'Public':'Private')+'</button>' +
+          '<button class="alt sm" style="color:var(--bad)" onclick="delSrc('+s.id+')">Delete</button>' +
+        '</div></div></div>';
     }).join('');
   }
+  window.refSrc = function(id){ api('/sources/'+id+'/refresh',{method:'POST'}).then(loadAll).catch(function(e){alert(e.message);}); };
+  window.pubSrc = function(id, p){ api('/sources/'+id,{method:'PUT',body:JSON.stringify({public:!!p})}).then(loadAll).catch(function(e){alert(e.message);}); };
+  window.delSrc = function(id){ if(confirm('Delete this source?')) api('/sources/'+id,{method:'DELETE'}).then(loadAll).catch(function(e){alert(e.message);}); };
 
   $('loginForm').onsubmit = function(e){
     e.preventDefault(); $('loginErr').hidden = true;
@@ -333,10 +375,34 @@ code{background:var(--mist);padding:3px 6px;border-radius:6px;font-size:12px;dis
   $('refreshBtn').onclick = loadAll;
   $('searchQ').oninput = drawClients;
   $('exportBtn').onclick = function(){ window.open('/clients/export?token=' + encodeURIComponent(token), '_blank'); };
+  $('addClientBtn').onclick = function(){
+    var nm = prompt('Client Name:'); if(!nm || !nm.trim()) return;
+    api('/clients', { method:'POST', body: JSON.stringify({ name: nm.trim() }) })
+      .then(function(r){ selectedId = r.id; return loadAll(); })
+      .catch(function(err){ alert(err.message); });
+  };
   $('vaultForm').onsubmit = function(e){
     e.preventDefault();
     api('/sources', { method:'POST', body: JSON.stringify({ topic:$('vTopic').value, title:$('vTitle').value, url:$('vUrl').value, crawl:true }) })
       .then(function(){ $('vUrl').value=''; $('vTitle').value=''; return loadAll(); })
+      .catch(function(err){ alert(err.message); });
+  };
+  $('vtFile').onchange = function(e){
+    var f = e.target.files && e.target.files[0]; if(!f) return;
+    var r = new FileReader();
+    r.onload = function(){ $('vtBody').value = String(r.result || '').slice(0, 40000); if(!$('vtTitle').value) $('vtTitle').value = f.name; };
+    r.readAsText(f);
+  };
+  $('vaultTextForm').onsubmit = function(e){
+    e.preventDefault();
+    api('/sources/text', { method:'POST', body: JSON.stringify({ topic:$('vtTopic').value, title:$('vtTitle').value, text:$('vtBody').value }) })
+      .then(function(){ $('vtTitle').value=''; $('vtBody').value=''; $('vtFile').value=''; return loadAll(); })
+      .catch(function(err){ alert(err.message); });
+  };
+  $('infoForm').onsubmit = function(e){
+    e.preventDefault();
+    api('/settings', { method:'PUT', body: JSON.stringify({ info:$('bizInfo').value }) })
+      .then(function(){ alert('Business info saved!'); })
       .catch(function(err){ alert(err.message); });
   };
   $('teamForm').onsubmit = function(e){

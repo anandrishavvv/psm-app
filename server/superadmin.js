@@ -1,6 +1,7 @@
 // Super Admin Panel (/superadmin) + Admin APIs for managing all SaaS clients, usage, billing & logs.
 const express = require('express');
 const db = require('./db');
+const { hash } = require('./auth');
 const plans = require('./plans');
 const { activatePlan } = require('./billing');
 
@@ -60,6 +61,37 @@ router.post('/admin/invoices/:id/approve', checkAdmin, (req, res) => {
   } catch (e) { res.status(400).json({ error: e.message }); }
 });
 
+router.put('/admin/org/:id', checkAdmin, (req, res) => {
+  const id = Number(req.params.id);
+  const b = req.body || {};
+  const org = db.prepare('select * from orgs where id=?').get(id);
+  if (!org) return res.status(404).json({ error: 'Business not found' });
+  const name = String(b.name || org.name).trim().slice(0, 80);
+  const plan = ['trial', 'starter', 'business', 'enterprise'].includes(b.plan) ? b.plan : org.plan;
+  const days = b.days !== undefined && b.days !== '' ? Number(b.days) : null;
+  const ends = days !== null && !isNaN(days) ? Date.now() + days * 864e5 : org.trial_ends;
+  db.prepare('update orgs set name=?, plan=?, trial_ends=? where id=?').run(name, plan, ends, id);
+  db.logAudit(id, 'admin', `Business updated (${name}, ${plan})`);
+  res.json({ ok: true });
+});
+
+router.post('/admin/orgs', checkAdmin, (req, res) => {
+  const b = req.body || {};
+  const name = String(b.name || '').trim().slice(0, 80);
+  const username = String(b.username || '').trim().toLowerCase().replace(/[^a-z0-9_.-]/g, '').slice(0, 40);
+  const password = String(b.password || '');
+  if (!name || !username || password.length < 6) return res.status(400).json({ error: 'Name, username, and 6+ char password required' });
+  if (db.prepare('select 1 from users where username=?').get(username)) return res.status(400).json({ error: 'Username already taken' });
+  const plan = ['trial', 'starter', 'business', 'enterprise'].includes(b.plan) ? b.plan : 'business';
+  const days = Number(b.days || 30);
+  const info = db.prepare('insert into orgs(name,plan,trial_ends,created_at) values(?,?,?,?)').run(name, plan, Date.now() + days * 864e5, Date.now());
+  const orgId = info.lastInsertRowid;
+  db.prepare('update orgs set slug=? where id=?').run(db.slugify(name, orgId), orgId);
+  db.prepare('insert into users(username,hash,role,name,org_id) values(?,?,?,?,?)').run(username, hash(password), 'owner', name + ' Owner', orgId);
+  db.logAudit(orgId, 'admin', `Business created: ${name}`);
+  res.json({ ok: true, orgId });
+});
+
 router.put('/admin/meta/:orgId', checkAdmin, (req, res) => {
   const orgId = Number(req.params.orgId);
   const b = req.body || {};
@@ -104,9 +136,29 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:10px 8px;
   <div id="mainBox" hidden>
     <div class="kpis" id="kpis"></div>
     <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px">
         <h3 style="margin:0">Registered Businesses</h3>
-        <button class="alt" id="refBtn">↻ Refresh</button>
+        <div style="display:flex;gap:8px"><button class="alt" id="addOrgToggle">+ New Business</button><button class="alt" id="refBtn">↻ Refresh</button></div>
+      </div>
+      <div id="newOrgBox" hidden style="padding:12px;border:1px solid var(--line);border-radius:10px;margin-bottom:12px">
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <input id="noName" placeholder="Business Name" style="flex:1;min-width:150px">
+          <input id="noUser" placeholder="Owner Username" style="flex:1;min-width:130px">
+          <input id="noPass" type="password" placeholder="Password (6+)" style="flex:1;min-width:130px">
+          <select id="noPlan"><option value="business">business</option><option value="starter">starter</option><option value="enterprise">enterprise</option><option value="trial">trial</option></select>
+          <input id="noDays" type="number" value="30" style="width:80px" title="Days">
+          <button id="noSave" type="button">Create</button>
+        </div>
+      </div>
+      <div id="editOrgBox" hidden style="padding:12px;border:1px solid var(--gold);border-radius:10px;margin-bottom:12px;background:#FFFBEB">
+        <b id="eoTitle">Edit Business</b>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+          <input id="eoName" placeholder="Business Name" style="flex:1;min-width:150px">
+          <select id="eoPlan"><option value="trial">trial</option><option value="starter">starter</option><option value="business">business</option><option value="enterprise">enterprise</option></select>
+          <input id="eoDays" type="number" placeholder="Extend Days (e.g. 30)" style="width:140px">
+          <button id="eoSave" type="button">Save Changes</button>
+          <button id="eoCancel" class="alt" type="button">Cancel</button>
+        </div>
       </div>
       <div style="overflow:auto"><table><thead><tr><th>Business</th><th>Owner</th><th>Plan & Expiry</th><th>Leads</th><th>Chats (Mo) / Est. Cost</th><th>Actions</th></tr></thead><tbody id="orgsBody"></tbody></table></div>
     </div>
@@ -145,8 +197,8 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:10px 8px;
           '<td>'+o.leads+'</td>' +
           '<td>'+o.chatsThisMonth+' ($'+o.estApiCostUsd+')</td>' +
           '<td style="display:flex;gap:4px;flex-wrap:wrap">' +
-            '<button onclick="setPlan('+o.id+',\\'business\\',30)">Business +30d</button>' +
-            '<button class="alt" onclick="setPlan('+o.id+',\\'starter\\',30)">Starter</button>' +
+            '<button class="alt" onclick="openEdit('+o.id+',\\''+o.name.replace(/'/g,"\\\\'")+'\\',\\''+o.plan+'\\')">Edit</button>' +
+            '<button onclick="setPlan('+o.id+',\\'business\\',30)">+30d</button>' +
             '<button class="'+(o.suspended?'':'bad')+'" onclick="toggleSus('+o.id+','+(!o.suspended)+')">'+(o.suspended?'Activate':'Suspend')+'</button>' +
           '</td></tr>';
       }).join('');
@@ -156,6 +208,25 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:10px 8px;
       $('logsBox').innerHTML = d.logs.map(function(l){ return '<div>['+new Date(l.created_at).toLocaleString()+'] ('+l.kind+') '+l.message+'</div>'; }).join('') || 'No logs yet.';
     }).catch(function(e){ $('err').textContent = e.message; $('authBox').hidden=false; $('mainBox').hidden=true; });
   }
+  var editOrgId = null;
+  window.openEdit = function(id, name, plan){
+    editOrgId = id; $('eoTitle').textContent = 'Edit Business #' + id;
+    $('eoName').value = name; $('eoPlan').value = plan; $('eoDays').value = '';
+    $('editOrgBox').hidden = false;
+  };
+  $('eoCancel').onclick = function(){ $('editOrgBox').hidden = true; };
+  $('eoSave').onclick = function(){
+    if(!editOrgId) return;
+    req('/admin/org/' + editOrgId, { method:'PUT', body: JSON.stringify({ name:$('eoName').value, plan:$('eoPlan').value, days:$('eoDays').value }) })
+      .then(function(){ $('editOrgBox').hidden = true; load(); })
+      .catch(function(e){ alert(e.message); });
+  };
+  $('addOrgToggle').onclick = function(){ $('newOrgBox').hidden = !$('newOrgBox').hidden; };
+  $('noSave').onclick = function(){
+    req('/admin/orgs', { method:'POST', body: JSON.stringify({ name:$('noName').value, username:$('noUser').value, password:$('noPass').value, plan:$('noPlan').value, days:$('noDays').value }) })
+      .then(function(){ $('noName').value=''; $('noUser').value=''; $('noPass').value=''; $('newOrgBox').hidden=true; load(); })
+      .catch(function(e){ alert(e.message); });
+  };
   window.setPlan = function(id, plan, days){ req('/admin/org-plan',{method:'PUT',body:JSON.stringify({org_id:id,plan:plan,days:days})}).then(load); };
   window.toggleSus = function(id, s){ req('/admin/org-status',{method:'PUT',body:JSON.stringify({org_id:id,suspended:s})}).then(load); };
   window.approveInv = function(id){ req('/admin/invoices/'+id+'/approve',{method:'POST',body:JSON.stringify({})}).then(load); };
