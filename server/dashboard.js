@@ -67,6 +67,7 @@ code{background:var(--mist);padding:3px 6px;border-radius:6px;font-size:12px;dis
       <button class="tab on" data-tab="clients">Clients & Leads</button>
       <button class="tab" data-tab="bookings">Bookings</button>
       <button class="tab" data-tab="vault">Knowledge Vault</button>
+      <button class="tab" data-tab="events">Events</button>
       <button class="tab" data-tab="analytics">Analytics & QR</button>
       <button class="tab" data-tab="team">Team & Channels</button>
       <button class="tab" data-tab="billing">Billing</button>
@@ -112,6 +113,30 @@ code{background:var(--mist);padding:3px 6px;border-radius:6px;font-size:12px;dis
         </div>
       </div>
       <div id="sourcesList"></div>
+    </div>
+
+    <div id="tab-events" hidden>
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:8px">
+          <h3 style="margin:0">Add / Upload Event</h3>
+          <button type="button" class="alt sm" id="extractEvBtn">🤖 Extract Events from Vault (AI)</button>
+        </div>
+        <form id="eventForm" class="row">
+          <input id="evTitle" placeholder="Event Title (e.g. Nepal Travel Mart)" style="flex:2;min-width:180px;margin:0" required>
+          <select id="evKind" style="width:auto;margin:0"><option value="expo">expo</option><option value="summit">summit</option><option value="convention">convention</option><option value="conference">conference</option><option value="meeting">meeting</option><option value="other">other</option></select>
+          <select id="evScope" style="width:auto;margin:0"><option value="national">national</option><option value="international">international</option></select>
+          <input id="evCat" placeholder="Category (e.g. tourism)" style="flex:1;min-width:120px;margin:0">
+          <input id="evCity" placeholder="City" style="flex:1;min-width:100px;margin:0">
+          <input id="evCountry" placeholder="Country" style="flex:1;min-width:100px;margin:0">
+          <input id="evStart" type="date" style="width:auto;margin:0" required>
+          <input id="evEnd" type="date" style="width:auto;margin:0">
+          <input id="evUrl" placeholder="Event Link (https://...)" style="flex:2;min-width:160px;margin:0">
+          <input id="evSum" placeholder="Short summary (1 sentence)" style="flex:2;min-width:180px;margin:0">
+          <label class="row" style="gap:4px;font-size:13px"><input id="evPub" type="checkbox" checked style="width:auto;margin:0"> Public</label>
+          <button type="submit">Upload Event</button>
+        </form>
+      </div>
+      <div id="eventsList"></div>
     </div>
 
     <div id="tab-analytics" hidden>
@@ -219,8 +244,8 @@ code{background:var(--mist);padding:3px 6px;border-radius:6px;font-size:12px;dis
   }
 
   function loadAll(){
-    return Promise.all([api('/me'), api('/clients'), api('/bookings'), api('/sources')]).then(function(res){
-      me = res[0]; clients = res[1]; var bookings = res[2], sources = res[3];
+    return Promise.all([api('/me'), api('/clients'), api('/bookings'), api('/sources'), api('/events')]).then(function(res){
+      me = res[0]; clients = res[1]; var bookings = res[2], sources = res[3], evs = res[4];
       if(me.role === 'personal') throw new Error('Personal accounts cannot open Business Dashboard');
       $('loginBox').hidden = true; $('appBox').hidden = false; $('hdrActions').hidden = false;
       $('orgName').textContent = (me.org && me.org.name) || 'Business Dashboard';
@@ -231,7 +256,7 @@ code{background:var(--mist);padding:3px 6px;border-radius:6px;font-size:12px;dis
         $('qrDl').href = '/qr?slug=' + encodeURIComponent(me.org.slug);
         $('widgetCode').textContent = '<script src="' + location.origin + '/widget.js" data-slug="' + me.org.slug + '"></' + 'script>';
       }
-      drawClients(); drawBookings(bookings); drawSources(sources); drawAnalytics(bookings);
+      drawClients(); drawBookings(bookings); drawSources(sources); drawEvents(evs); drawAnalytics(bookings);
       if(selectedId) openClient(selectedId);
       loadTeamAndBilling();
     }).catch(function(e){ showLogin(); $('loginErr').textContent = e.message; $('loginErr').hidden = false; });
@@ -365,6 +390,18 @@ code{background:var(--mist);padding:3px 6px;border-radius:6px;font-size:12px;dis
   window.pubSrc = function(id, p){ api('/sources/'+id,{method:'PUT',body:JSON.stringify({public:!!p})}).then(loadAll).catch(function(e){alert(e.message);}); };
   window.delSrc = function(id){ if(confirm('Delete this source?')) api('/sources/'+id,{method:'DELETE'}).then(loadAll).catch(function(e){alert(e.message);}); };
 
+  function drawEvents(list){
+    if(!list.length){ $('eventsList').innerHTML = '<div class="card mute">No events yet. Upload an event above or extract from your Vault!</div>'; return; }
+    $('eventsList').innerHTML = list.map(function(e){
+      return '<div class="card" style="padding:12px"><div class="row" style="justify-content:space-between"><div><b>'+esc(e.title)+'</b> <span class="badge">'+esc(e.status)+'</span> <span class="badge">'+esc(e.kind)+' · '+esc(e.scope)+'</span>' +
+        '<div class="mute">'+esc([e.city,e.country].filter(Boolean).join(', '))+(e.starts_at?' · '+new Date(e.starts_at).toLocaleDateString():'')+'</div>' +
+        (e.summary?'<div class="mute">'+esc(e.summary)+'</div>':'')+'</div>' +
+        '<div class="row"><button class="alt sm" onclick="pubEv('+e.id+','+(e.public?0:1)+')">'+(e.public?'Public':'Private')+'</button><button class="alt sm" style="color:var(--bad)" onclick="delEv('+e.id+')">Delete</button></div></div></div>';
+    }).join('');
+  }
+  window.pubEv = function(id, p){ api('/events/'+id,{method:'PUT',body:JSON.stringify({public:!!p})}).then(loadAll).catch(function(e){alert(e.message);}); };
+  window.delEv = function(id){ if(confirm('Delete this event?')) api('/events/'+id,{method:'DELETE'}).then(loadAll).catch(function(e){alert(e.message);}); };
+
   $('loginForm').onsubmit = function(e){
     e.preventDefault(); $('loginErr').hidden = true;
     api('/login', { method:'POST', body: JSON.stringify({ username: $('u').value, password: $('p').value }) })
@@ -403,6 +440,22 @@ code{background:var(--mist);padding:3px 6px;border-radius:6px;font-size:12px;dis
     e.preventDefault();
     api('/settings', { method:'PUT', body: JSON.stringify({ info:$('bizInfo').value }) })
       .then(function(){ alert('Business info saved!'); })
+      .catch(function(err){ alert(err.message); });
+  };
+  $('eventForm').onsubmit = function(e){
+    e.preventDefault();
+    api('/events', { method:'POST', body: JSON.stringify({
+      title:$('evTitle').value, kind:$('evKind').value, scope:$('evScope').value, category:$('evCat').value,
+      city:$('evCity').value, country:$('evCountry').value, starts:$('evStart').value, ends:$('evEnd').value,
+      url:$('evUrl').value, summary:$('evSum').value, public:$('evPub').checked
+    }) }).then(function(){ $('evTitle').value=''; $('evSum').value=''; $('evUrl').value=''; return loadAll(); })
+      .catch(function(err){ alert(err.message); });
+  };
+  $('extractEvBtn').onclick = function(){
+    var topic = prompt('Enter Vault topic to scan for events (e.g. Tours & Packages):');
+    if(!topic) return;
+    api('/events/extract', { method:'POST', body: JSON.stringify({ topic: topic }) })
+      .then(function(r){ alert(r.added + ' events extracted!'); return loadAll(); })
       .catch(function(err){ alert(err.message); });
   };
   $('teamForm').onsubmit = function(e){
@@ -457,7 +510,7 @@ code{background:var(--mist);padding:3px 6px;border-radius:6px;font-size:12px;dis
     t.onclick = function(){
       curTab = t.getAttribute('data-tab');
       Array.from(document.querySelectorAll('.tab')).forEach(function(x){ x.classList.toggle('on', x===t); });
-      ['clients','bookings','vault','analytics','team','billing'].forEach(function(k){ $('tab-'+k).hidden = k !== curTab; });
+      ['clients','bookings','vault','events','analytics','team','billing'].forEach(function(k){ $('tab-'+k).hidden = k !== curTab; });
     };
   });
 

@@ -266,6 +266,28 @@ app.post('/events/extract', VAULT, h(async (q, s) => {
   s.json({ added: await events.extract(q.user.org_id, { sourceId: q.body.sourceId, topic: q.body.topic, max: p.events - have }) });
 }));
 const ownEvent = (q) => { const e = one('select * from events where id=? and org_id=?', q.params.id, q.user.org_id); if (!e) throw fail(404, 'Event not found'); return e; };
+app.post('/events', VAULT, h((q, s) => {
+  const p = plans.business(q.org);
+  const have = one('select count(*) n from events where org_id=?', q.user.org_id).n;
+  if (have >= p.events) throw fail(402, `Your plan holds ${p.events} events. Upgrade for more.`, 'plan');
+  const b = q.body || {};
+  const title = String(b.title || '').trim().slice(0, 160);
+  if (!title) throw fail(400, 'Event title is required');
+  const starts = b.starts ? Date.parse(`${b.starts}T00:00:00Z`) : Date.now();
+  if (isNaN(starts)) throw fail(400, 'Invalid start date (use YYYY-MM-DD)');
+  const ends = b.ends ? Date.parse(`${b.ends}T23:59:59Z`) : null;
+  const KINDS = ['expo', 'summit', 'convention', 'conference', 'meeting', 'other'];
+  const r = run(
+    'insert into events(org_id,source_id,title,kind,scope,category,city,country,starts_at,ends_at,url,summary,public,created_at) values(?,null,?,?,?,?,?,?,?,?,?,?,?,?)',
+    q.user.org_id, title, KINDS.includes(b.kind) ? b.kind : 'expo',
+    b.scope === 'international' ? 'international' : 'national',
+    String(b.category || '').slice(0, 40), String(b.city || '').slice(0, 60), String(b.country || '').slice(0, 60),
+    starts, ends && !isNaN(ends) ? ends : null,
+    b.url ? String(b.url).slice(0, 300) : null, String(b.summary || '').slice(0, 300),
+    b.public ? 1 : 0, Date.now()
+  );
+  s.json({ id: r.lastInsertRowid });
+}));
 app.put('/events/:id', VAULT, h((q, s) => { ownEvent(q); run('update events set public=? where id=?', q.body.public ? 1 : 0, q.params.id); s.json({ ok: true }); }));
 app.delete('/events/:id', VAULT, h((q, s) => { ownEvent(q); run('delete from events where id=?', q.params.id); s.json({ ok: true }); }));
 
