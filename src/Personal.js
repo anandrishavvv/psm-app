@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { api } from './api';
 import { LANGS } from './config';
 import { initBilling } from './billing';
-import { C, s, Btn, Chip, Field } from './ui';
+import { C, s, Btn, Chip, Field, useTheme } from './ui';
 import EventsTab from './EventsTab';
 import Talk from './Talk';
 import Paywall from './Paywall';
@@ -14,6 +14,7 @@ const TABS = ['Events', 'Talk', 'Profile'];
 
 const PTAB_ICON = { Events: 'compass', Talk: 'chatbubbles', Profile: 'person' };
 export default function Personal({ me, refresh, onSignOut }) {
+  useTheme();
   const [hist, setHist] = useState(['Events']);
   const tab = hist[hist.length - 1];
   const setTab = (next) => setHist((h) => (h[h.length - 1] === next ? h : [...h.slice(-8), next]));
@@ -44,9 +45,9 @@ export default function Personal({ me, refresh, onSignOut }) {
           return (
             <TouchableOpacity key={t} onPress={() => setTab(t)} style={{ flex: 1, alignItems: 'center', paddingVertical: 2 }}>
               <View style={{ paddingHorizontal: 18, paddingVertical: 4, borderRadius: 14, backgroundColor: on ? '#FEF3C7' : 'transparent', marginBottom: 2 }}>
-                <Ionicons name={on ? ic : `${ic}-outline`} size={20} color={on ? C.ink : C.mute} />
+                <Ionicons name={on ? ic : `${ic}-outline`} size={20} color={on ? (C.dark ? '#07171B' : C.ink) : C.mute} />
               </View>
-              <Text style={{ color: on ? C.ink : C.mute, fontWeight: on ? '800' : '600', fontSize: 11 }}>{t}</Text>
+              <Text style={{ color: on ? C.text : C.mute, fontWeight: on ? '800' : '600', fontSize: 11 }}>{t}</Text>
             </TouchableOpacity>
           );
         })}

@@ -5,7 +5,7 @@ import * as LocalAuthentication from 'expo-local-authentication';
 import { Ionicons } from '@expo/vector-icons';
 import { api, setToken } from './src/api';
 import { SHOW_DEMO, API_URL } from './src/config';
-import { C, s, Btn, Field } from './src/ui';
+import { C, s, Btn, Field, useTheme } from './src/ui';
 import Personal from './src/Personal';
 import Business from './src/Business';
 import { startDemo, exitDemo, isDemo } from './src/demo';
@@ -31,6 +31,7 @@ export default function App() {
 }
 
 function AppInner() {
+  const { dark, toggle } = useTheme();
   const [me, setMe] = useState(null);
   const [booting, setBooting] = useState(true);
   const [authMode, setAuthMode] = useState('start');
@@ -75,7 +76,12 @@ function AppInner() {
             <Text style={{ color: '#9DB6BA', fontSize: 9, fontWeight: '700', letterSpacing: 0.8 }}>PERSONAL SALES MANAGEMENT</Text>
           </View>
         </View>
-        {me && <Text style={s.barLink}>{me.role === 'personal' ? (me.features.plan === 'plus' ? 'Plus' : 'Free') : me.org?.name}</Text>}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          {me && <Text style={s.barLink}>{me.role === 'personal' ? (me.features.plan === 'plus' ? 'Plus' : 'Free') : me.org?.name}</Text>}
+          <TouchableOpacity onPress={toggle} style={{ padding: 6, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.12)' }}>
+            <Ionicons name={dark ? 'sunny-outline' : 'moon-outline'} size={18} color={C.gold} />
+          </TouchableOpacity>
+        </View>
       </View>
       {me && isDemo() && (
         <View style={{ backgroundColor: C.gold, paddingVertical: 8, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -171,7 +177,7 @@ function Auth({ onDone, onDemo, initial }) {
 
   if (mode === 'start') {
     return (
-      <ScrollView style={s.body} contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 22, paddingVertical: 24, justifyContent: 'space-between', backgroundColor: C.paper }}>
+      <ScrollView style={s.body} contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 22, paddingVertical: 24, justifyContent: 'space-between', backgroundColor: C.mist }}>
         <View style={{ marginTop: 10 }}>
           <Text style={[s.h1, { textAlign: 'center', fontSize: 24, marginBottom: 10 }]}>Welcome to PSM APP</Text>
           <Text style={[s.sub, { textAlign: 'center', fontSize: 14, lineHeight: 21, marginBottom: 22 }]}>
@@ -192,14 +198,14 @@ function Auth({ onDone, onDemo, initial }) {
         <View style={{ borderTopWidth: 1, borderTopColor: C.line, paddingTop: 14, marginTop: 22 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
             <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#16A34A' }} />
-            <Text style={{ color: C.ink, fontSize: 12, fontWeight: '700' }}>Store Publishing & Legal Compliance:</Text>
+            <Text style={{ color: C.text, fontSize: 12, fontWeight: '700' }}>Store Publishing & Legal Compliance:</Text>
           </View>
           <Text style={{ color: C.mute, fontSize: 11, lineHeight: 16 }}>
             Compliant with Google Play Developer Policies, Apple App Store Review Guidelines, and Nepal Privacy Act 2075.
           </Text>
           <View style={{ flexDirection: 'row', gap: 14, marginTop: 8 }}>
-            <TouchableOpacity onPress={() => Linking.openURL(`${API_URL}/privacy`)}><Text style={{ color: C.ink, fontSize: 11, fontWeight: '700', textDecorationLine: 'underline' }}>Privacy Policy</Text></TouchableOpacity>
-            <TouchableOpacity onPress={() => Linking.openURL(`${API_URL}/terms`)}><Text style={{ color: C.ink, fontSize: 11, fontWeight: '700', textDecorationLine: 'underline' }}>Terms of Service</Text></TouchableOpacity>
+            <TouchableOpacity onPress={() => Linking.openURL(`${API_URL}/privacy`)}><Text style={{ color: C.text, fontSize: 11, fontWeight: '700', textDecorationLine: 'underline' }}>Privacy Policy</Text></TouchableOpacity>
+            <TouchableOpacity onPress={() => Linking.openURL(`${API_URL}/terms`)}><Text style={{ color: C.text, fontSize: 11, fontWeight: '700', textDecorationLine: 'underline' }}>Terms of Service</Text></TouchableOpacity>
           </View>
         </View>
       </ScrollView>

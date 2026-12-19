@@ -6,7 +6,7 @@ import Constants from 'expo-constants';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from './api';
 import { CHANNELS, STATUSES, LANGS, UPGRADE_URL, API_URL } from './config';
-import { C, s, Btn, Chip, Field, SearchField, WhenPicker, fmt } from './ui';
+import { C, s, Btn, Chip, Field, SearchField, WhenPicker, fmt, useTheme } from './ui';
 import EventsTab from './EventsTab';
 import DeleteAccount from './DeleteAccount';
 import { isDemo } from './demo';
@@ -48,6 +48,7 @@ const CAN_ASSIGN = ['owner', 'manager', 'receptionist'];
 const TAB_ICON = { Clients: 'people', Bookings: 'calendar', Vault: 'library', Events: 'compass', More: 'settings' };
 
 export default function Business({ me, refresh, onSignOut }) {
+  useTheme();
   const homeTab = TABS[me.role][0];
   const [hist, setHist] = useState([homeTab]);
   const tab = hist[hist.length - 1];
@@ -81,9 +82,9 @@ export default function Business({ me, refresh, onSignOut }) {
           return (
             <TouchableOpacity key={t} onPress={() => setTab(t)} style={{ flex: 1, alignItems: 'center', paddingVertical: 2 }}>
               <View style={{ paddingHorizontal: 14, paddingVertical: 4, borderRadius: 14, backgroundColor: on ? '#FEF3C7' : 'transparent', marginBottom: 2 }}>
-                <Ionicons name={on ? ic : `${ic}-outline`} size={20} color={on ? C.ink : C.mute} />
+                <Ionicons name={on ? ic : `${ic}-outline`} size={20} color={on ? (C.dark ? '#07171B' : C.ink) : C.mute} />
               </View>
-              <Text style={{ color: on ? C.ink : C.mute, fontWeight: on ? '800' : '600', fontSize: 11 }}>{t}</Text>
+              <Text style={{ color: on ? C.text : C.mute, fontWeight: on ? '800' : '600', fontSize: 11 }}>{t}</Text>
             </TouchableOpacity>
           );
         })}
@@ -121,9 +122,9 @@ function ClientsTab({ me }) {
   };
   const stats = [
     { label: 'Total Leads', val: clients.length, ic: 'people-outline', bg: C.paper },
-    { label: 'Talking', val: clients.filter((c) => c.status === 'Talking').length, ic: 'chatbubble-ellipses-outline', bg: '#FFFBEB' },
-    { label: 'Needs Human', val: clients.filter((c) => c.status === 'Needs human').length, ic: 'alert-circle-outline', bg: '#FEF2F2' },
-    { label: 'Booked', val: clients.filter((c) => c.status === 'Booked').length, ic: 'checkmark-circle-outline', bg: '#ECFDF5' },
+    { label: 'Talking', val: clients.filter((c) => c.status === 'Talking').length, ic: 'chatbubble-ellipses-outline', bg: C.dark ? C.paper : '#FFFBEB' },
+    { label: 'Needs Human', val: clients.filter((c) => c.status === 'Needs human').length, ic: 'alert-circle-outline', bg: C.dark ? C.paper : '#FEF2F2' },
+    { label: 'Booked', val: clients.filter((c) => c.status === 'Booked').length, ic: 'checkmark-circle-outline', bg: C.dark ? C.paper : '#ECFDF5' },
   ];
   return (
     <View style={{ flex: 1 }}>
@@ -137,7 +138,7 @@ function ClientsTab({ me }) {
         {stats.map((st) => (
           <View key={st.label} style={{ flex: 1, backgroundColor: st.bg, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 6, alignItems: 'center', borderWidth: 1, borderColor: C.line }}>
             <Ionicons name={st.ic} size={15} color={C.mute} style={{ marginBottom: 2 }} />
-            <Text style={{ fontSize: 17, fontWeight: '800', color: C.ink }}>{st.val}</Text>
+            <Text style={{ fontSize: 17, fontWeight: '800', color: C.text }}>{st.val}</Text>
             <Text style={{ fontSize: 10, fontWeight: '600', color: C.mute }} numberOfLines={1}>{st.label}</Text>
           </View>
         ))}
