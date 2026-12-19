@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, Alert, SafeAreaView, StatusBar, Image } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, Alert, SafeAreaView, StatusBar, Image, BackHandler } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { api, setToken } from './src/api';
@@ -77,6 +77,15 @@ function Auth({ onDone, onDemo, initial }) {
   const [otpSent, setOtpSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const set = (k) => (v) => setF({ ...f, [k]: v });
+
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (mode === 'forgot' && otpSent) { setOtpSent(false); return true; }
+      if (mode !== 'start') { setOtpSent(false); setMode('start'); return true; }
+      return false;
+    });
+    return () => sub.remove();
+  }, [mode, otpSent]);
   const go = async () => {
     setBusy(true);
     try {

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, FlatList, Linking, Alert, Modal, ScrollView, Switch, Platform, SafeAreaView, Share } from 'react-native';
+import { View, Text, TouchableOpacity, FlatList, Linking, Alert, Modal, ScrollView, Switch, Platform, SafeAreaView, Share, BackHandler } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 import Constants from 'expo-constants';
@@ -47,9 +47,19 @@ const CAN_ASSIGN = ['owner', 'manager', 'receptionist'];
 const TAB_ICON = { Clients: '👥', Bookings: '📅', Vault: '📚', Events: '🎪', More: '⚙️' };
 
 export default function Business({ me, refresh, onSignOut }) {
-  const [tab, setTab] = useState(TABS[me.role][0]);
+  const homeTab = TABS[me.role][0];
+  const [hist, setHist] = useState([homeTab]);
+  const tab = hist[hist.length - 1];
+  const setTab = (next) => setHist((h) => (h[h.length - 1] === next ? h : [...h.slice(-8), next]));
   const manage = CAN_MANAGE_VAULT.includes(me.role);
   useEffect(() => { registerPush().catch(() => {}); }, []);
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (hist.length > 1) { setHist((h) => h.slice(0, -1)); return true; }
+      return false;
+    });
+    return () => sub.remove();
+  }, [hist.length]);
   return (
     <View style={s.body}>
       <View style={{ flex: 1 }}>

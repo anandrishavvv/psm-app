@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, Alert } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, Alert, BackHandler } from 'react-native';
 import { api } from './api';
 import { LANGS } from './config';
 import { initBilling } from './billing';
@@ -12,10 +12,20 @@ import DeleteAccount from './DeleteAccount';
 const TABS = ['Events', 'Talk', 'Profile'];
 
 export default function Personal({ me, refresh, onSignOut }) {
-  const [tab, setTab] = useState('Events');
+  const [hist, setHist] = useState(['Events']);
+  const tab = hist[hist.length - 1];
+  const setTab = (next) => setHist((h) => (h[h.length - 1] === next ? h : [...h.slice(-8), next]));
   const [paywall, setPaywall] = useState(null);
   const [lang, setLang] = useState(LANGS.find((l) => l.ai === me.language) || LANGS[0]);
   useEffect(() => { initBilling(me.id).catch(() => {}); }, [me.id]);
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (paywall) { setPaywall(null); return true; }
+      if (hist.length > 1) { setHist((h) => h.slice(0, -1)); return true; }
+      return false;
+    });
+    return () => sub.remove();
+  }, [hist.length, paywall]);
   const pickLang = (l) => { setLang(l); api('/me', 'PUT', { language: l.ai }).catch(() => {}); };
 
   return (
