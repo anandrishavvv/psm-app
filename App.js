@@ -1,15 +1,36 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, Alert, SafeAreaView, StatusBar, Image, BackHandler } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, Alert, SafeAreaView, StatusBar, Image, BackHandler, ActivityIndicator, Linking } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as LocalAuthentication from 'expo-local-authentication';
+import { Ionicons } from '@expo/vector-icons';
 import { api, setToken } from './src/api';
-import { SHOW_DEMO } from './src/config';
+import { SHOW_DEMO, API_URL } from './src/config';
 import { C, s, Btn, Field } from './src/ui';
 import Personal from './src/Personal';
 import Business from './src/Business';
 import { startDemo, exitDemo, isDemo } from './src/demo';
 
+class ErrorBoundary extends React.Component {
+  state = { err: false };
+  static getDerivedStateFromError() { return { err: true }; }
+  render() {
+    if (!this.state.err) return this.props.children;
+    return (
+      <SafeAreaView style={[s.root, { justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
+        <Ionicons name="warning-outline" size={44} color={C.gold} />
+        <Text style={[s.h1, { color: '#fff', marginTop: 12, textAlign: 'center' }]}>Something went wrong</Text>
+        <Text style={[s.sub, { color: '#9DB6BA', textAlign: 'center' }]}>Please tap below to reload PSM APP.</Text>
+        <Btn t="Reload App" onPress={() => this.setState({ err: false })} style={{ backgroundColor: C.gold }} />
+      </SafeAreaView>
+    );
+  }
+}
+
 export default function App() {
+  return <ErrorBoundary><AppInner /></ErrorBoundary>;
+}
+
+function AppInner() {
   const [me, setMe] = useState(null);
   const [booting, setBooting] = useState(true);
   const [authMode, setAuthMode] = useState('start');
@@ -63,7 +84,11 @@ export default function App() {
           <TouchableOpacity onPress={goSignIn} style={{ backgroundColor: C.ink, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>Sign in</Text></TouchableOpacity>
         </View>
       )}
-      {booting ? null : !me ? <Auth onDone={signedIn} onDemo={enterDemo} initial={authMode} /> : me.role === 'personal'
+      {booting ? (
+        <View style={[s.body, { justifyContent: 'center', alignItems: 'center' }]}>
+          <ActivityIndicator size="large" color={C.ink} />
+        </View>
+      ) : !me ? <Auth onDone={signedIn} onDemo={enterDemo} initial={authMode} /> : me.role === 'personal'
         ? <Personal me={me} refresh={refresh} onSignOut={signOut} />
         : <Business me={me} refresh={refresh} onSignOut={signOut} />}
     </SafeAreaView>
@@ -153,15 +178,15 @@ function Auth({ onDone, onDemo, initial }) {
             Personal Sales Management. Find expos, summits and answers in your language. Or run your business and team from one place.
           </Text>
 
-          <TouchableOpacity activeOpacity={0.82} onPress={quickLogin} style={{ backgroundColor: '#EAFBF1', borderWidth: 1.5, borderColor: '#86EFAC', borderRadius: 12, paddingVertical: 13, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 6 }}>
-            <Text style={{ fontSize: 16 }}>🔒</Text>
-            <Text style={{ color: '#0F5132', fontWeight: '700', fontSize: 14, textAlign: 'center' }}>1-Tap Biometric Login (Face ID / Touch ID)</Text>
+          <TouchableOpacity activeOpacity={0.82} onPress={quickLogin} style={{ backgroundColor: C.mint, borderWidth: 1.5, borderColor: '#6EE7B7', borderRadius: 14, paddingVertical: 14, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 4 }}>
+            <Ionicons name="finger-print" size={20} color="#065F46" />
+            <Text style={{ color: '#065F46', fontWeight: '700', fontSize: 14, textAlign: 'center' }}>1-Tap Biometric Login (Face ID / Touch ID)</Text>
           </TouchableOpacity>
 
-          <Btn t="Sign in with Password" onPress={() => setMode('signin')} />
-          <Btn ghost t="Create a free personal account" onPress={() => setMode('personal')} />
-          <Btn ghost t="Register a business (14-day trial)" onPress={() => setMode('business')} />
-          {SHOW_DEMO && <Btn ghost t="Try the demo (no sign-up)" onPress={() => setMode('demo')} />}
+          <Btn icon="lock-closed-outline" t="Sign in with Password" onPress={() => setMode('signin')} />
+          <Btn ghost icon="person-add-outline" t="Create a free personal account" onPress={() => setMode('personal')} />
+          <Btn ghost icon="business-outline" t="Register a business (14-day trial)" onPress={() => setMode('business')} />
+          {SHOW_DEMO && <Btn ghost icon="sparkles-outline" t="Try the demo (no sign-up)" onPress={() => setMode('demo')} />}
         </View>
 
         <View style={{ borderTopWidth: 1, borderTopColor: C.line, paddingTop: 14, marginTop: 22 }}>
@@ -172,6 +197,10 @@ function Auth({ onDone, onDemo, initial }) {
           <Text style={{ color: C.mute, fontSize: 11, lineHeight: 16 }}>
             Compliant with Google Play Developer Policies, Apple App Store Review Guidelines, and Nepal Privacy Act 2075.
           </Text>
+          <View style={{ flexDirection: 'row', gap: 14, marginTop: 8 }}>
+            <TouchableOpacity onPress={() => Linking.openURL(`${API_URL}/privacy`)}><Text style={{ color: C.ink, fontSize: 11, fontWeight: '700', textDecorationLine: 'underline' }}>Privacy Policy</Text></TouchableOpacity>
+            <TouchableOpacity onPress={() => Linking.openURL(`${API_URL}/terms`)}><Text style={{ color: C.ink, fontSize: 11, fontWeight: '700', textDecorationLine: 'underline' }}>Terms of Service</Text></TouchableOpacity>
+          </View>
         </View>
       </ScrollView>
     );
@@ -186,7 +215,7 @@ function Auth({ onDone, onDemo, initial }) {
       {mode !== 'signin' && mode !== 'forgot' && <Field placeholder="Email (optional, for password reset)" keyboardType="email-address" value={f.email} onChangeText={set('email')} />}
       {mode === 'forgot' && otpSent && <Field placeholder="6-digit reset code" keyboardType="number-pad" value={f.code} onChangeText={set('code')} />}
       {(mode !== 'forgot' || otpSent) && <Field placeholder={mode === 'forgot' ? 'New password (min 6 chars)' : 'Password'} secureTextEntry value={f.password} onChangeText={set('password')} />}
-      <Btn t={busy ? 'Please wait…' : mode === 'signin' ? 'Sign in' : mode === 'forgot' ? (otpSent ? 'Reset password' : 'Send reset code') : 'Create account'} onPress={() => !busy && go()} />
+      <Btn loading={busy} t={mode === 'signin' ? 'Sign in' : mode === 'forgot' ? (otpSent ? 'Reset password' : 'Send reset code') : 'Create account'} onPress={() => !busy && go()} />
       {mode === 'signin' && (
         <TouchableOpacity style={{ padding: 12, alignItems: 'center' }} onPress={() => { setOtpSent(false); setMode('forgot'); }}>
           <Text style={{ color: C.ink, fontWeight: '600' }}>Forgot password?</Text>

@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, FlatList, Linking, Alert, ScrollView } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { api } from './api';
 import { useVoice } from './voice';
-import { C, s, Chip, Field, Btn, fmtDay } from './ui';
+import { C, s, Chip, SearchField, Btn, fmtDay } from './ui';
 
 const KINDS = ['expo', 'summit', 'convention', 'conference', 'meeting'];
 
@@ -46,11 +47,11 @@ export default function EventsTab({ me, lang, onLocked, manage }) {
 
   return (
     <View style={{ flex: 1 }}>
-      <View style={{ flexDirection: 'row', padding: 12, paddingBottom: 4, gap: 8, alignItems: 'center' }}>
-        <Field style={{ flex: 1, marginBottom: 0 }} placeholder="Search expos, summits, meetings…" value={q} onChangeText={setQ} />
+      <View style={{ flexDirection: 'row', padding: 14, paddingBottom: 6, gap: 8, alignItems: 'center' }}>
+        <SearchField style={{ flex: 1 }} placeholder="Search expos, summits, meetings…" value={q} onChangeText={setQ} />
         {personal && (
-          <TouchableOpacity onPress={mic} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: voice.listening ? C.gold : C.paper, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ fontSize: 18 }}>{me.features.voice ? '🎤' : '🔒'}</Text>
+          <TouchableOpacity onPress={mic} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: voice.listening ? C.gold : C.paper, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name={me.features.voice ? (voice.listening ? 'mic' : 'mic-outline') : 'lock-closed-outline'} size={20} color={C.ink} />
           </TouchableOpacity>
         )}
       </View>

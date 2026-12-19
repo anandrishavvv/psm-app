@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, Alert, BackHandler } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { api } from './api';
 import { LANGS } from './config';
 import { initBilling } from './billing';
@@ -11,6 +12,7 @@ import DeleteAccount from './DeleteAccount';
 
 const TABS = ['Events', 'Talk', 'Profile'];
 
+const PTAB_ICON = { Events: 'compass', Talk: 'chatbubbles', Profile: 'person' };
 export default function Personal({ me, refresh, onSignOut }) {
   const [hist, setHist] = useState(['Events']);
   const tab = hist[hist.length - 1];
@@ -30,16 +32,25 @@ export default function Personal({ me, refresh, onSignOut }) {
 
   return (
     <View style={s.body}>
-      <View style={s.tabs}>
-        {TABS.map((t) => (
-          <TouchableOpacity key={t} onPress={() => setTab(t)} style={[s.tab, tab === t && s.tabOn]}>
-            <Text style={{ color: tab === t ? C.ink : C.mute, fontWeight: '600' }}>{t}</Text>
-          </TouchableOpacity>
-        ))}
+      <View style={{ flex: 1 }}>
+        {tab === 'Events' && <EventsTab me={me} lang={lang} onLocked={setPaywall} />}
+        {tab === 'Talk' && <Talk me={me} lang={lang} setLang={pickLang} onLocked={setPaywall} />}
+        {tab === 'Profile' && <Profile me={me} lang={lang} setLang={pickLang} refresh={refresh} onUpgrade={() => setPaywall('voice')} onSignOut={onSignOut} />}
       </View>
-      {tab === 'Events' && <EventsTab me={me} lang={lang} onLocked={setPaywall} />}
-      {tab === 'Talk' && <Talk me={me} lang={lang} setLang={pickLang} onLocked={setPaywall} />}
-      {tab === 'Profile' && <Profile me={me} lang={lang} setLang={pickLang} refresh={refresh} onUpgrade={() => setPaywall('voice')} onSignOut={onSignOut} />}
+      <View style={{ flexDirection: 'row', backgroundColor: C.paper, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 6, paddingBottom: 10 }}>
+        {TABS.map((t) => {
+          const on = tab === t;
+          const ic = PTAB_ICON[t] || 'ellipse';
+          return (
+            <TouchableOpacity key={t} onPress={() => setTab(t)} style={{ flex: 1, alignItems: 'center', paddingVertical: 2 }}>
+              <View style={{ paddingHorizontal: 18, paddingVertical: 4, borderRadius: 14, backgroundColor: on ? '#FEF3C7' : 'transparent', marginBottom: 2 }}>
+                <Ionicons name={on ? ic : `${ic}-outline`} size={20} color={on ? C.ink : C.mute} />
+              </View>
+              <Text style={{ color: on ? C.ink : C.mute, fontWeight: on ? '800' : '600', fontSize: 11 }}>{t}</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
       {paywall && <Paywall reason={paywall} onClose={() => setPaywall(null)} refresh={refresh} />}
     </View>
   );

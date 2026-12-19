@@ -3,9 +3,10 @@ import { View, Text, TouchableOpacity, FlatList, Linking, Alert, Modal, ScrollVi
 import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 import Constants from 'expo-constants';
+import { Ionicons } from '@expo/vector-icons';
 import { api } from './api';
 import { CHANNELS, STATUSES, LANGS, UPGRADE_URL, API_URL } from './config';
-import { C, s, Btn, Chip, Field, WhenPicker, fmt } from './ui';
+import { C, s, Btn, Chip, Field, SearchField, WhenPicker, fmt } from './ui';
 import EventsTab from './EventsTab';
 import DeleteAccount from './DeleteAccount';
 import { isDemo } from './demo';
@@ -44,7 +45,7 @@ const ROLE_HELP = {
 const CAN_MANAGE_VAULT = ['owner', 'manager', 'marketing'];
 const CAN_ASSIGN = ['owner', 'manager', 'receptionist'];
 
-const TAB_ICON = { Clients: '👥', Bookings: '📅', Vault: '📚', Events: '🎪', More: '⚙️' };
+const TAB_ICON = { Clients: 'people', Bookings: 'calendar', Vault: 'library', Events: 'compass', More: 'settings' };
 
 export default function Business({ me, refresh, onSignOut }) {
   const homeTab = TABS[me.role][0];
@@ -52,7 +53,11 @@ export default function Business({ me, refresh, onSignOut }) {
   const tab = hist[hist.length - 1];
   const setTab = (next) => setHist((h) => (h[h.length - 1] === next ? h : [...h.slice(-8), next]));
   const manage = CAN_MANAGE_VAULT.includes(me.role);
-  useEffect(() => { registerPush().catch(() => {}); }, []);
+  useEffect(() => {
+    registerPush().catch(() => {});
+    const sub = Notifications.addNotificationResponseReceivedListener(() => { setTab(homeTab); });
+    return () => sub.remove();
+  }, []);
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (hist.length > 1) { setHist((h) => h.slice(0, -1)); return true; }
@@ -69,14 +74,16 @@ export default function Business({ me, refresh, onSignOut }) {
         {tab === 'Events' && <EventsTab me={me} lang={LANGS[0]} onLocked={() => {}} manage={manage} />}
         {tab === 'More' && <MoreTab me={me} refresh={refresh} onSignOut={onSignOut} />}
       </View>
-      <View style={{ flexDirection: 'row', backgroundColor: C.paper, borderTopWidth: 1, borderTopColor: C.line, paddingVertical: 6, paddingBottom: 8 }}>
+      <View style={{ flexDirection: 'row', backgroundColor: C.paper, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 6, paddingBottom: 10 }}>
         {TABS[me.role].map((t) => {
           const on = tab === t;
+          const ic = TAB_ICON[t] || 'ellipse';
           return (
-            <TouchableOpacity key={t} onPress={() => setTab(t)} style={{ flex: 1, alignItems: 'center', paddingVertical: 4 }}>
-              <Text style={{ fontSize: 18, marginBottom: 2 }}>{TAB_ICON[t] || '•'}</Text>
+            <TouchableOpacity key={t} onPress={() => setTab(t)} style={{ flex: 1, alignItems: 'center', paddingVertical: 2 }}>
+              <View style={{ paddingHorizontal: 14, paddingVertical: 4, borderRadius: 14, backgroundColor: on ? '#FEF3C7' : 'transparent', marginBottom: 2 }}>
+                <Ionicons name={on ? ic : `${ic}-outline`} size={20} color={on ? C.ink : C.mute} />
+              </View>
               <Text style={{ color: on ? C.ink : C.mute, fontWeight: on ? '800' : '600', fontSize: 11 }}>{t}</Text>
-              {on && <View style={{ width: 20, height: 3, borderRadius: 2, backgroundColor: C.gold, marginTop: 3 }} />}
             </TouchableOpacity>
           );
         })}
@@ -86,11 +93,17 @@ export default function Business({ me, refresh, onSignOut }) {
 }
 
 /* ---------------- Clients ---------------- */
+const AVATAR_BG = ['#0F766E', '#1D4ED8', '#B45309', '#7C3AED', '#BE123C'];
 function ClientsTab({ me }) {
   const [clients, setClients] = useState([]);
   const [q, setQ] = useState('');
   const [edit, setEdit] = useState(null);
-  const load = useCallback(() => api('/clients').then(setClients).catch(() => {}), []);
+  const [refreshing, setRefreshing] = useState(false);
+  const [offline, setOffline] = useState(false);
+  const load = useCallback(() => {
+    setRefreshing(true);
+    return api('/clients').then((rows) => { setClients(rows); setOffline(false); }).catch(() => setOffline(true)).finally(() => setRefreshing(false));
+  }, []);
   useEffect(() => { load(); const t = setInterval(load, 15000); return () => clearInterval(t); }, []);
   const [found, setFound] = useState(null);
   useEffect(() => {
@@ -107,43 +120,51 @@ function ClientsTab({ me }) {
     setEdit({ id: r.id, name: 'New client', status: 'New', source: 'manual' });
   };
   const stats = [
-    { label: 'Total Leads', val: clients.length, bg: C.paper },
-    { label: 'Talking', val: clients.filter((c) => c.status === 'Talking').length, bg: '#FEF9C3' },
-    { label: 'Needs Human', val: clients.filter((c) => c.status === 'Needs human').length, bg: '#FEE2E2' },
-    { label: 'Booked', val: clients.filter((c) => c.status === 'Booked').length, bg: '#DCFCE7' },
+    { label: 'Total Leads', val: clients.length, ic: 'people-outline', bg: C.paper },
+    { label: 'Talking', val: clients.filter((c) => c.status === 'Talking').length, ic: 'chatbubble-ellipses-outline', bg: '#FFFBEB' },
+    { label: 'Needs Human', val: clients.filter((c) => c.status === 'Needs human').length, ic: 'alert-circle-outline', bg: '#FEF2F2' },
+    { label: 'Booked', val: clients.filter((c) => c.status === 'Booked').length, ic: 'checkmark-circle-outline', bg: '#ECFDF5' },
   ];
   return (
     <View style={{ flex: 1 }}>
-      <View style={{ flexDirection: 'row', paddingHorizontal: 12, paddingTop: 12, gap: 8 }}>
+      {offline && (
+        <TouchableOpacity onPress={load} style={{ backgroundColor: '#FEE2E2', paddingVertical: 6, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Text style={{ color: '#991B1B', fontSize: 12, fontWeight: '700' }}>Connection issue — tap to retry</Text>
+          <Ionicons name="refresh" size={14} color="#991B1B" />
+        </TouchableOpacity>
+      )}
+      <View style={{ flexDirection: 'row', paddingHorizontal: 14, paddingTop: 12, gap: 8 }}>
         {stats.map((st) => (
-          <View key={st.label} style={{ flex: 1, backgroundColor: st.bg, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 6, alignItems: 'center', borderWidth: 1, borderColor: C.line }}>
-            <Text style={{ fontSize: 16, fontWeight: '800', color: C.ink }}>{st.val}</Text>
+          <View key={st.label} style={{ flex: 1, backgroundColor: st.bg, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 6, alignItems: 'center', borderWidth: 1, borderColor: C.line }}>
+            <Ionicons name={st.ic} size={15} color={C.mute} style={{ marginBottom: 2 }} />
+            <Text style={{ fontSize: 17, fontWeight: '800', color: C.ink }}>{st.val}</Text>
             <Text style={{ fontSize: 10, fontWeight: '600', color: C.mute }} numberOfLines={1}>{st.label}</Text>
           </View>
         ))}
       </View>
-      <View style={{ flexDirection: 'row', padding: 12, gap: 8 }}>
-        <Field style={{ flex: 1, marginBottom: 0 }} placeholder={me.features.chatSearch ? 'Search names, phone, or what they asked' : 'Search name, phone, tag'} value={q} onChangeText={setQ} />
-        {me.role !== 'viewer' && <Btn t="+ Add" onPress={add} style={{ marginTop: 0, paddingHorizontal: 14 }} />}
+      <View style={{ flexDirection: 'row', padding: 14, gap: 8, alignItems: 'center' }}>
+        <SearchField style={{ flex: 1 }} placeholder={me.features.chatSearch ? 'Search names, phone, or messages' : 'Search name, phone, tag'} value={q} onChangeText={setQ} />
+        {me.role !== 'viewer' && <Btn icon="add" t="Add" onPress={add} style={{ marginTop: 0, height: 46, paddingVertical: 0, paddingHorizontal: 14, borderRadius: 23 }} />}
       </View>
       <FlatList
         data={shown}
         keyExtractor={(c) => String(c.id)}
         onRefresh={load}
-        refreshing={false}
-        ListEmptyComponent={<Text style={[s.sub, { padding: 20 }]}>{me.role === 'worker' ? 'No clients are assigned to you yet.' : 'No clients yet. People who book from the app or message you on WhatsApp, Messenger or Instagram appear here.'}</Text>}
+        refreshing={refreshing}
+        ListEmptyComponent={<Text style={[s.sub, { padding: 24, textAlign: 'center' }]}>{me.role === 'worker' ? 'No clients are assigned to you yet.' : 'No clients yet. People who enquire from your Talk Link, WhatsApp, Messenger or Instagram appear here.'}</Text>}
         renderItem={({ item: c }) => {
           const bs = badgeStyle(c.status);
           return (
-            <TouchableOpacity style={s.row} onPress={() => setEdit(clients.find((x) => x.id === c.id) || c)}>
-              <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center', marginRight: 12 }}>
-                <Text style={{ color: C.gold, fontWeight: '800', fontSize: 14 }}>{initials(c.name)}</Text>
+            <TouchableOpacity activeOpacity={0.8} style={s.row} onPress={() => setEdit(clients.find((x) => x.id === c.id) || c)}>
+              <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: AVATAR_BG[(c.id || 0) % AVATAR_BG.length], alignItems: 'center', justifyContent: 'center', marginRight: 12 }}>
+                <Text style={{ color: '#fff', fontWeight: '800', fontSize: 14 }}>{initials(c.name)}</Text>
               </View>
               <View style={{ flex: 1, marginRight: 8 }}>
                 <Text style={s.rowName} numberOfLines={1}>{c.score === 'Hot' ? '🔥 ' : ''}{c.name}</Text>
                 <Text style={s.rowSub} numberOfLines={1}>{c.source} · {c.snippet || c.last_message || c.phone || 'No messages yet'}</Text>
               </View>
-              <Text style={[s.badge, { backgroundColor: bs.backgroundColor, color: bs.color }]}>{c.status}</Text>
+              <Text style={[s.badge, { backgroundColor: bs.backgroundColor, color: bs.color, marginRight: 6 }]}>{c.status}</Text>
+              <Ionicons name="chevron-forward" size={16} color={C.mute} />
             </TouchableOpacity>
           );
         }}
