@@ -70,8 +70,8 @@ const newUsername = (b) => {
 };
 
 app.get('/', (_, s) => s.json({ ok: true }));
-app.get('/privacy', (_, s) => s.type('html').send(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Privacy Policy — PSM APP</title><style>body{font:15px/1.6 system-ui,sans-serif;max-width:720px;margin:32px auto;padding:0 16px;color:#12343B}</style></head><body><h1>Privacy Policy — PSM APP</h1><p>Effective Date: December 2026</p><p>PSM APP respects your privacy. We collect only the information you provide (name, username, email, phone number, and chat messages) to deliver AI assistant responses, lead management, bookings, and notifications.</p><h2>Data Usage &amp; Security</h2><p>Your data is never sold to third parties. Business knowledge bases and client conversations are isolated per business account. Passwords are encrypted using salted PBKDF2 hashing.</p><h2>Account Deletion</h2><p>You can delete your account and associated data at any time directly inside the app under Profile / More &rarr; Delete Account.</p></body></html>`));
-app.get('/terms', (_, s) => s.type('html').send(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Terms of Service — PSM APP</title><style>body{font:15px/1.6 system-ui,sans-serif;max-width:720px;margin:32px auto;padding:0 16px;color:#12343B}</style></head><body><h1>Terms of Service — PSM APP</h1><p>By using PSM APP, you agree to provide accurate business information and use the AI assistant, messaging, and CRM tools in compliance with applicable laws and Meta/WhatsApp messaging policies.</p><p>Subscriptions renew per the selected billing cycle and may be cancelled prior to renewal.</p></body></html>`));
+app.get('/privacy', (_, s) => s.type('html').send(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Privacy Policy — PSM</title><style>body{font:15px/1.6 system-ui,sans-serif;max-width:720px;margin:32px auto;padding:0 16px;color:#12343B}</style></head><body><h1>Privacy Policy — PSM</h1><p>Effective Date: December 2026</p><p>PSM respects your privacy. We collect only the information you provide (name, username, email, phone number, and chat messages) to deliver AI assistant responses, lead management, bookings, and notifications.</p><h2>Data Usage &amp; Security</h2><p>Your data is never sold to third parties. Business knowledge bases and client conversations are isolated per business account. Passwords are encrypted using salted PBKDF2 hashing.</p><h2>Account Deletion</h2><p>You can delete your account and associated data at any time directly inside the app under Profile / More &rarr; Delete Account.</p></body></html>`));
+app.get('/terms', (_, s) => s.type('html').send(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Terms of Service — PSM</title><style>body{font:15px/1.6 system-ui,sans-serif;max-width:720px;margin:32px auto;padding:0 16px;color:#12343B}</style></head><body><h1>Terms of Service — PSM</h1><p>By using PSM, you agree to provide accurate business information and use the AI assistant, messaging, and CRM tools in compliance with applicable laws and Meta/WhatsApp messaging policies.</p><p>Subscriptions renew per the selected billing cycle and may be cancelled prior to renewal.</p></body></html>`));
 app.get('/dashboard', (_, s) => s.type('html').send(dashboardPage()));
 app.get('/superadmin', (_, s) => s.type('html').send(superadmin.superadminPage()));
 app.get('/widget.js', (q, s) => {
@@ -128,8 +128,8 @@ app.post('/auth/forgot-password', h(async (q, s) => {
     await tr.sendMail({
       from: process.env.SMTP_FROM || process.env.SMTP_USER,
       to: u.email,
-      subject: 'PSM APP — Password Reset Code',
-      text: `Your PSM APP password reset code is: ${code} (valid for 15 minutes).`,
+      subject: 'PSM — Password Reset Code',
+      text: `Your PSM password reset code is: ${code} (valid for 15 minutes).`,
     });
   } else {
     console.log(`[Password Reset] User=${u.username} Code=${code}`);
@@ -602,5 +602,5 @@ db.ready.then(() => {
   if (!one("select 1 from users where role='owner'"))
     run('insert into users(username,hash,role,name,org_id) values(?,?,?,?,1)', (process.env.OWNER_USER || 'owner').toLowerCase(), hash(process.env.OWNER_PASS || 'change-me-now'), 'owner', 'Owner');
   require('./seed-demo').seedDemo();
-  app.listen(process.env.PORT || 3000, () => console.log('PSM APP server ready'));
+  app.listen(process.env.PORT || 3000, () => console.log('PSM server ready'));
 });

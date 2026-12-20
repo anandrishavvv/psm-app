@@ -4,7 +4,7 @@ function dashboardPage() {
 <html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PSM App — Business Dashboard</title>
+<title>PSM — Business Dashboard</title>
 <style>
 :root{--ink:#0F2D34;--mist:#F2F6F6;--paper:#fff;--gold:#E8A317;--line:#DCE7E6;--mute:#617B80;--text:#0F2D34;--bad:#B3261E;--ok:#067647}
 @media (prefers-color-scheme:dark){:root{--ink:#0B2227;--mist:#10282D;--paper:#16363C;--line:#2A4B52;--mute:#9DB6BA;--text:#EAF2F1}}
@@ -41,7 +41,7 @@ code{background:var(--mist);padding:3px 6px;border-radius:6px;font-size:12px;dis
 </head>
 <body>
 <header>
-  <div><b id="orgName">PSM APP Dashboard</b><small id="orgSub">Business Owner & Staff Portal</small></div>
+  <div><b id="orgName">PSM Dashboard</b><small id="orgSub">Business Owner & Staff Portal</small></div>
   <div class="row" id="hdrActions" hidden>
     <a id="talkHref" href="#" target="_blank" style="color:#fff;font-size:13px;font-weight:600;text-decoration:none;background:rgba(255,255,255,.15);padding:7px 11px;border-radius:8px">Open Talk Link ↗</a>
     <button class="alt sm" id="logoutBtn" style="color:#fff;border-color:rgba(255,255,255,.35)">Sign out</button>
@@ -240,7 +240,7 @@ code{background:var(--mist);padding:3px 6px;border-radius:6px;font-size:12px;dis
   function showLogin(){
     token = ''; localStorage.removeItem('psm_token');
     $('loginBox').hidden = false; $('appBox').hidden = true; $('hdrActions').hidden = true;
-    $('orgName').textContent = 'PSM APP Dashboard'; $('orgSub').textContent = 'Business Owner & Staff Portal';
+    $('orgName').textContent = 'PSM Dashboard'; $('orgSub').textContent = 'Business Owner & Staff Portal';
   }
 
   function loadAll(){

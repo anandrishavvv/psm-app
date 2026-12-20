@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "PSM APP",
+    "name": "PSM",
     "slug": "psm-app",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -40,8 +40,8 @@
       [
         "expo-speech-recognition",
         {
-          "microphonePermission": "Allow PSM APP to hear your question.",
-          "speechRecognitionPermission": "Allow PSM APP to turn your voice into text.",
+          "microphonePermission": "Allow PSM to hear your question.",
+          "speechRecognitionPermission": "Allow PSM to turn your voice into text.",
           "androidSpeechServicePackages": [
             "com.google.android.googlequicksearchbox"
           ]

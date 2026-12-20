@@ -48,7 +48,7 @@ async function createCheckout(org, { plan = 'business', currency = 'INR', provid
       mode: 'payment',
       'line_items[0][price_data][currency]': cur.toLowerCase(),
       'line_items[0][price_data][unit_amount]': String(amount * 100),
-      'line_items[0][price_data][product_data][name]': `PSM APP — ${p.label} (${cycle})`,
+      'line_items[0][price_data][product_data][name]': `PSM — ${p.label} (${cycle})`,
       'line_items[0][quantity]': '1',
       success_url: `${baseUrl}/dashboard?paid=1&invoice=${invoiceId}`,
       cancel_url: `${baseUrl}/dashboard?paid=0`,
@@ -89,7 +89,7 @@ async function createCheckout(org, { plan = 'business', currency = 'INR', provid
         website_url: baseUrl || 'https://psm-app.example.com',
         amount: amount * 100,
         purchase_order_id: ref,
-        purchase_order_name: `PSM APP ${plan} (${cycle})`,
+        purchase_order_name: `PSM ${plan} (${cycle})`,
       }),
     });
     const d = await r.json();
@@ -131,7 +131,7 @@ async function createCheckout(org, { plan = 'business', currency = 'INR', provid
   // UPI / Bank Transfer Manual Payment (works immediately without gateway KYC)
   if (chosen === 'upi_manual') {
     const upiId = process.env.UPI_ID || 'your-upi-id@bank';
-    const upiName = process.env.UPI_NAME || 'PSM APP';
+    const upiName = process.env.UPI_NAME || 'PSM';
     const upiUri = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(upiName)}&am=${amount}&cu=INR&tn=${encodeURIComponent(ref)}`;
     return { invoiceId, provider: 'upi_manual', ref, upiId, upiUri, amount, currency: cur };
   }
@@ -217,11 +217,11 @@ function receiptHtml(inv, org) {
   table{width:100%;border-collapse:collapse;margin:16px 0}th,td{border:1px solid #333;padding:8px 10px;text-align:left}
   .top{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #111;padding-bottom:12px}
   @media print{button{display:none}}</style></head><body>
-  <div class="top"><div><h2 style="margin:0">PSM APP — TAX INVOICE / RECEIPT</h2><div>Personal Sales Management Platform</div></div>
+  <div class="top"><div><h2 style="margin:0">PSM — TAX INVOICE / RECEIPT</h2><div>Personal Sales Management Platform</div></div>
   <div style="text-align:right"><b>Invoice #${inv.id}</b><br>Ref: ${esc(inv.provider_ref)}<br>Date: ${new Date(inv.created_at).toLocaleDateString()}</div></div>
   <p><b>Billed To:</b> ${esc(org ? org.name : 'Business #' + inv.org_id)}<br><b>Payment Method:</b> ${esc(inv.provider)}<br><b>Status:</b> ${esc(inv.status).toUpperCase()}</p>
   <table><tr><th>Description</th><th>Duration</th><th>Amount</th></tr>
-  <tr><td>PSM APP — ${esc(inv.plan).toUpperCase()} Subscription</td><td>${inv.period_days} days</td><td>${esc(inv.currency)} ${inv.amount}</td></tr>
+  <tr><td>PSM — ${esc(inv.plan).toUpperCase()} Subscription</td><td>${inv.period_days} days</td><td>${esc(inv.currency)} ${inv.amount}</td></tr>
   </table>
   <button onclick="window.print()" style="padding:10px 16px;cursor:pointer">Print / Save as PDF</button>
   </body></html>`;

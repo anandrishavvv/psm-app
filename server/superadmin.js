@@ -106,7 +106,7 @@ function superadminPage() {
   return `<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PSM APP — Super Admin</title>
+<title>PSM — Super Admin</title>
 <style>
 :root{--ink:#0F2D34;--mist:#F2F6F6;--paper:#fff;--gold:#E8A317;--line:#DCE7E6;--mute:#617B80}
 *{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,sans-serif;background:var(--mist);color:var(--ink)}
@@ -124,7 +124,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:10px 8px;
 .pill.bad{background:#FEE2E2;color:#991B1B}.pill.ok{background:#DCFCE7;color:#166534}
 [hidden]{display:none!important}
 </style></head><body>
-<header><div><b>PSM APP · Super Admin</b><div style="font-size:12px;opacity:.75" id="dbMode">SaaS Control Center</div></div>
+<header><div><b>PSM · Super Admin</b><div style="font-size:12px;opacity:.75" id="dbMode">SaaS Control Center</div></div>
 <button class="alt" id="outBtn" hidden>Lock</button></header>
 <div class="wrap">
   <div id="authBox" class="card" style="max-width:380px;margin:40px auto">

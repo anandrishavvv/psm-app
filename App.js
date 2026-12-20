@@ -19,7 +19,7 @@ class ErrorBoundary extends React.Component {
       <SafeAreaView style={[s.root, { justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
         <Ionicons name="warning-outline" size={44} color={C.gold} />
         <Text style={[s.h1, { color: '#fff', marginTop: 12, textAlign: 'center' }]}>Something went wrong</Text>
-        <Text style={[s.sub, { color: '#9DB6BA', textAlign: 'center' }]}>Please tap below to reload PSM APP.</Text>
+        <Text style={[s.sub, { color: '#9DB6BA', textAlign: 'center' }]}>Please tap below to reload PSM.</Text>
         <Btn t="Reload App" onPress={() => this.setState({ err: false })} style={{ backgroundColor: C.gold }} />
       </SafeAreaView>
     );
@@ -72,7 +72,7 @@ function AppInner() {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <Image source={require('./assets/icon.png')} style={{ width: 34, height: 34, borderRadius: 8 }} />
           <View>
-            <Text style={s.brand}>PSM <Text style={{ color: C.gold }}>APP</Text></Text>
+            <Text style={s.brand}>PSM</Text>
             <Text style={{ color: '#9DB6BA', fontSize: 9, fontWeight: '700', letterSpacing: 0.8 }}>PERSONAL SALES MANAGEMENT</Text>
           </View>
         </View>
@@ -165,7 +165,7 @@ function Auth({ onDone, onDemo, initial }) {
       const hasHw = await LocalAuthentication.hasHardwareAsync();
       const enrolled = hasHw && await LocalAuthentication.isEnrolledAsync();
       if (enrolled) {
-        const res = await LocalAuthentication.authenticateAsync({ promptMessage: 'Sign in to PSM APP', fallbackLabel: 'Use Password' });
+        const res = await LocalAuthentication.authenticateAsync({ promptMessage: 'Sign in to PSM', fallbackLabel: 'Use Password' });
         if (!res.success) return;
       }
       await onDone(qt);
@@ -179,7 +179,7 @@ function Auth({ onDone, onDemo, initial }) {
     return (
       <ScrollView style={s.body} contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 22, paddingVertical: 24, justifyContent: 'space-between', backgroundColor: C.mist }}>
         <View style={{ marginTop: 10 }}>
-          <Text style={[s.h1, { textAlign: 'center', fontSize: 24, marginBottom: 10 }]}>Welcome to PSM APP</Text>
+          <Text style={[s.h1, { textAlign: 'center', fontSize: 24, marginBottom: 10 }]}>Welcome to PSM</Text>
           <Text style={[s.sub, { textAlign: 'center', fontSize: 14, lineHeight: 21, marginBottom: 22 }]}>
             Personal Sales Management. Find expos, summits and answers in your language. Or run your business and team from one place.
           </Text>
