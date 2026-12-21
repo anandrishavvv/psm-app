@@ -20,6 +20,7 @@ export default function Talk({ me, lang, setLang, onLocked }) {
   const [when, setWhen] = useState(0);
   const [note, setNote] = useState('');
   const list = useRef();
+  const sending = useRef(false);
   const plus = me.features.voice;
   const voice = useVoice(lang.code, setText);
 
@@ -27,7 +28,8 @@ export default function Talk({ me, lang, setLang, onLocked }) {
 
   const send = async () => {
     const q = text.trim();
-    if (!q || busy) return;
+    if (!q || busy || sending.current) return;
+    sending.current = true;
     setText('');
     setBusy(true);
     setMsgs((m) => [...m, { me: true, t: q }]);
@@ -40,6 +42,7 @@ export default function Talk({ me, lang, setLang, onLocked }) {
       if (e.code === 'limit') { setMsgs((m) => m.slice(0, -1)); onLocked('limit'); }
       else setMsgs((m) => [...m, { me: false, t: 'No connection right now. Please try again.' }]);
     }
+    sending.current = false;
     setBusy(false);
     setTimeout(() => list.current?.scrollToEnd({ animated: true }), 60);
   };

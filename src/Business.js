@@ -115,10 +115,8 @@ function ClientsTab({ me }) {
   const shown = found ?? clients;
   const initials = (name = '') => name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() || '').join('') || '?';
   const badgeStyle = (st) => st === 'Needs human' ? { backgroundColor: '#FEE2E2', color: '#991B1B' } : st === 'Booked' ? { backgroundColor: '#DCFCE7', color: '#166534' } : { backgroundColor: '#FEF3C7', color: C.ink };
-  const add = async () => {
-    const r = await api('/clients', 'POST', { name: 'New client' });
-    await load();
-    setEdit({ id: r.id, name: 'New client', status: 'New', source: 'manual' });
+  const add = () => {
+    setEdit({ isNew: true, name: '', phone: '', whatsapp: '', email: '', tags: '', notes: '', status: 'New', source: 'manual' });
   };
   const stats = [
     { label: 'Total Leads', val: clients.length, ic: 'people-outline', bg: C.paper },
@@ -185,15 +183,28 @@ function ClientModal({ c, role, onClose }) {
   const [reply, setReply] = useState('');
   const [title, setTitle] = useState('');
   const [when, setWhen] = useState(0);
-  const set = (k, v) => setD((x) => ({ ...x, [k]: v }));
-  const loadMsgs = () => api(`/clients/${c.id}/messages`).then(setMsgs).catch(() => {});
+  const set = (k, v) => setD((x) => {
+    const next = { ...x, [k]: v };
+    if (k === 'phone' && (!x.whatsapp || x.whatsapp === x.phone)) next.whatsapp = v;
+    return next;
+  });
+  const loadMsgs = () => { if (!d.isNew) api(`/clients/${c.id}/messages`).then(setMsgs).catch(() => {}); };
   useEffect(() => { loadMsgs(); if (canAssign) api('/team').then(setTeam).catch(() => {}); }, []);
 
   const open = (ch) => {
-    if (!d[ch.key]) return Alert.alert(`Add a ${ch.label} ${ch.num ? 'number' : 'username'} first`);
-    Linking.openURL(ch.url(d[ch.key])).catch(() => Alert.alert(`${ch.label} isn't installed`));
+    const val = d[ch.key] || (ch.key === 'whatsapp' ? d.phone : '');
+    if (!val) return Alert.alert(`Add a ${ch.label} ${ch.num ? 'number' : 'username'} first`);
+    Linking.openURL(ch.url(val)).catch(() => Alert.alert(`${ch.label} isn't installed`));
   };
-  const save = async () => { await api(`/clients/${c.id}`, 'PUT', d).catch((e) => Alert.alert(e.message)); onClose(); };
+  const save = async () => {
+    if (d.isNew) {
+      if (!String(d.name || '').trim()) return Alert.alert('Please enter client name');
+      await api('/clients', 'POST', { ...d, whatsapp: d.whatsapp || d.phone || '' }).catch((e) => Alert.alert(e.message));
+    } else {
+      await api(`/clients/${c.id}`, 'PUT', d).catch((e) => Alert.alert(e.message));
+    }
+    onClose();
+  };
   const send = async () => {
     try { await api(`/clients/${c.id}/send`, 'POST', { text: reply }); setReply(''); loadMsgs(); } catch (e) { Alert.alert(e.message); }
   };
@@ -214,6 +225,20 @@ function ClientModal({ c, role, onClose }) {
       <SafeAreaView style={s.root}>
         <ScrollView style={s.body} contentContainerStyle={{ padding: 16 }} keyboardShouldPersistTaps="handled">
           {ro && <Text style={s.sub}>View only. Your role can look but not change.</Text>}
+          {d.isNew ? (
+            <>
+              <Text style={s.h1}>New Client</Text>
+              <Text style={s.sub}>Enter client name and contact number.</Text>
+              <Field autoCapitalize="words" placeholder="Full Name *" value={d.name} onChangeText={(v) => set('name', v)} />
+              <Field keyboardType="phone-pad" placeholder="Phone / WhatsApp Number" value={d.phone} onChangeText={(v) => set('phone', v)} />
+              <Field keyboardType="email-address" placeholder="Email (optional)" value={d.email} onChangeText={(v) => set('email', v)} />
+              <Field placeholder="Tags, e.g. trekking, visa (optional)" value={d.tags} onChangeText={(v) => set('tags', v)} />
+              <Field multiline placeholder="Notes (optional)" value={d.notes} onChangeText={(v) => set('notes', v)} style={{ height: 80, textAlignVertical: 'top' }} />
+              <Btn t="Save Client" onPress={save} />
+              <Btn ghost t="Cancel" onPress={onClose} />
+            </>
+          ) : (
+            <>
           <Field autoCapitalize="words" editable={!ro} style={{ fontSize: 22, fontWeight: '700' }} value={d.name} onChangeText={(v) => set('name', v)} />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
             {STATUSES.map((st) => <Chip key={st} t={st} on={d.status === st} onPress={() => !ro && set('status', st)} />)}
@@ -265,7 +290,7 @@ function ClientModal({ c, role, onClose }) {
           <Text style={s.h2}>Reach them on</Text>
           {CHANNELS.map((ch) => (
             <View key={ch.key} style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
-              <Field style={{ flex: 1, marginBottom: 0 }} placeholder={`${ch.label} ${ch.num ? 'number' : 'username'}`} value={d[ch.key] || ''} onChangeText={(v) => set(ch.key, v)} />
+              <Field style={{ flex: 1, marginBottom: 0 }} placeholder={`${ch.label} ${ch.num ? 'number' : 'username'}`} value={d[ch.key] || (ch.key === 'whatsapp' ? d.phone || '' : '')} onChangeText={(v) => set(ch.key, v)} />
               <Btn t="Open" onPress={() => open(ch)} style={{ marginTop: 0 }} />
             </View>
           ))}
@@ -278,6 +303,8 @@ function ClientModal({ c, role, onClose }) {
           {!ro && <Btn t="Save client" onPress={save} />}
           <Btn ghost t={ro ? 'Close' : 'Close without saving'} onPress={onClose} />
           {canDelete && <TouchableOpacity style={{ padding: 14, alignItems: 'center' }} onPress={del}><Text style={{ color: C.red }}>Delete client</Text></TouchableOpacity>}
+          </>
+          )}
         </ScrollView>
       </SafeAreaView>
     </Modal>

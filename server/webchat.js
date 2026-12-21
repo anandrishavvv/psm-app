@@ -99,10 +99,12 @@ form input{flex:1}.ic{width:44px;height:44px;border-radius:50%;border:1px solid 
       .then(function (r) { return r.ok ? r.json() : []; })
       .then(function (rows) {
         (rows || []).forEach(function (m) {
-          if (m.id > lastId && !$("log").querySelector('[data-mid="' + m.id + '"]')) {
-            if (m.role === "staff" || m.role === "bot") say((m.role === "staff" ? "Team: " : "") + m.text, false, m.id);
-            else if (m.role === "user") say(m.text, true, m.id);
-          }
+          if (m.id > lastId) lastId = m.id;
+          if ($("log").querySelector('[data-mid="' + m.id + '"]')) return;
+          var pend = $("log").querySelector('[data-pending="' + m.role + '"]');
+          if (pend) { pend.removeAttribute("data-pending"); pend.setAttribute("data-mid", String(m.id)); return; }
+          if (m.role === "staff" || m.role === "bot") say((m.role === "staff" ? "Team: " : "") + m.text, false, m.id);
+          else if (m.role === "user") say(m.text, true, m.id);
         });
       }).catch(function () {});
   }
@@ -121,8 +123,9 @@ form input{flex:1}.ic{width:44px;height:44px;border-radius:50%;border:1px solid 
   $("f").onsubmit = function (e) { e.preventDefault(); send(); };
   function send() {
     var q = $("q").value.trim(); if (!q || busy) return;
-    $("q").value = ""; busy = true; say(q, true);
-    var wait = say("…", false);
+    $("q").value = ""; busy = true;
+    var uEl = say(q, true); uEl.setAttribute("data-pending", "user");
+    var wait = say("…", false); wait.setAttribute("data-pending", "bot");
     post("/web/talk", { id: sess.id, key: sess.key, message: q, language: lang[2], topic: topic }).then(function (r) {
       wait.textContent = r.reply;
       if (r.handover) say("The team has your message and will contact you.", false).className = "b bot note";
@@ -130,7 +133,7 @@ form input{flex:1}.ic{width:44px;height:44px;border-radius:50%;border:1px solid 
     }).catch(function (e) {
       if (/start again/i.test(e.message)) { try { localStorage.removeItem(KEY); } catch (x) {} location.reload(); }
       wait.textContent = e.message;
-    }).then(function () { busy = false; });
+    }).then(function () { busy = false; poll(); });
   }
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (CFG.voice && SR) { $("mic").hidden = false; $("spk").hidden = false; } else if (CFG.voice) { $("hint").hidden = false; }
