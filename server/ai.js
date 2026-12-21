@@ -25,7 +25,7 @@ async function answer({ message, language, history = [], topic, orgId, publicOnl
       : `If the answer is not here, say it is not in the public data yet. `) +
     (askDetails ? `If they show interest in booking, prices or a quote and you do not have their contact details yet, ask once, politely, for their name and phone, and say the team will use them only to follow up. ` : '') +
     `Reply in 1-4 short sentences of plain text, no markdown, easy to read aloud. ` +
-    (language ? `Reply in ${language}.` : `Reply in the language of the person's message.`) +
+    `CRITICAL: Always reply in the EXACT same language and script as the user's latest message (if they write in Hinglish / Romanized Hindi, reply in Hinglish; if Devanagari Hindi, reply in Devanagari Hindi; if Nepali or Romanized Nepali, reply in that same Nepali style; if French, reply in French; if Dhivehi, reply in Dhivehi). Only fall back to ${language || 'English'} if the latest message is just a number or single ambiguous word.` +
     `\n\nKNOWLEDGE:\n${knowledge}` + (ev ? `\n\nEVENTS:\n${ev}` : '');
   const text = await call('claude-sonnet-5-5', system, [...history, { role: 'user', content: message }]);
   return {
