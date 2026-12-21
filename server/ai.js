@@ -58,7 +58,7 @@ async function converse(c, text, { language, topic } = {}) {
   }
   db.prepare('insert into messages(client_id,role,text,at) values(?,?,?,?)').run(c.id, 'bot', out.reply, Date.now());
   if (out.handover) {
-    db.prepare("update clients set status='Needs human', bot_paused=? where id=?").run(c.source === 'app' ? 0 : 1, c.id);
+    db.prepare("update clients set status='Needs human', bot_paused=? where id=?").run(c.source === 'app' || c.source === 'web' ? 0 : 1, c.id);
     notify(c.org_id, `${c.name} needs a person`, text.slice(0, 120));
   }
   return out;
