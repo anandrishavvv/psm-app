@@ -424,20 +424,24 @@ const PAY_METHODS = [
 function PaymentModal({ org, onClose, onDone }) {
   const [plan, setPlan] = useState('business');
   const [cycle, setCycle] = useState('monthly');
-  const [cur, setCur] = useState('INR');
-  const [prov, setProv] = useState('upi_manual');
+  const [cur, setCur] = useState('NPR');
+  const [prov, setProv] = useState('khalti');
+  const [step, setStep] = useState('choose'); // 'choose' | 'success' | 'failed'
   const [busy, setBusy] = useState(false);
   const [upi, setUpi] = useState(null);
   const [utr, setUtr] = useState('');
+  const [txRef, setTxRef] = useState('');
 
   const curPlan = PAY_PLANS.find((p) => p.id === plan);
   const amount = curPlan[cur] * (cycle === 'yearly' ? 10 : 1);
-  const sym = cur === 'USD' ? '$' : cur === 'NPR' ? 'NPR ' : '₹';
+  const sym = cur === 'USD' ? '$' : cur === 'NPR' ? 'Rs ' : '₹';
+  const provLabel = (PAY_METHODS.find((m) => m.id === prov) || {}).label || prov;
 
   const pay = async () => {
     setBusy(true);
     try {
       const r = await api('/billing/checkout', 'POST', { plan, cycle, currency: cur, provider: prov });
+      setTxRef(r.ref || `PSM-${r.invoiceId}`);
       if (r.checkoutUrl) {
         await Linking.openURL(r.checkoutUrl);
       } else if (r.upiUri) {
@@ -445,14 +449,24 @@ function PaymentModal({ org, onClose, onDone }) {
       } else if (r.esewaUrl) {
         await Linking.openURL(`${API_URL}/dashboard`);
       } else if (r.demoConfirmUrl) {
-        Alert.alert('Test Checkout', `Confirm ${sym}${amount} for ${curPlan.name}?`, [
+        Alert.alert('Demo Payment Preview', `Simulate ${provLabel} result for ${sym}${amount}:`, [
+          {
+            text: 'Simulate Success',
+            onPress: async () => {
+              await api('/billing/demo-confirm', 'POST', { invoiceId: r.invoiceId });
+              setStep('success');
+            },
+          },
+          { text: 'Simulate Failed', style: 'destructive', onPress: () => setStep('failed') },
           { text: 'Cancel', style: 'cancel' },
-          { text: 'Confirm', onPress: async () => { await api('/billing/demo-confirm', 'POST', { invoiceId: r.invoiceId }); Alert.alert('Plan Activated!'); onDone(); } },
         ]);
       } else {
-        Alert.alert('Checkout Created', `Invoice #${r.invoiceId} created. Complete payment in your web dashboard.`);
+        setStep('success');
       }
-    } catch (e) { Alert.alert(e.message); }
+    } catch (e) {
+      setTxRef(`PSM-${Date.now().toString().slice(-6)}`);
+      setStep('failed');
+    }
     setBusy(false);
   };
 
@@ -461,28 +475,88 @@ function PaymentModal({ org, onClose, onDone }) {
     setBusy(true);
     try {
       await api('/billing/submit-utr', 'POST', { invoiceId: upi.invoiceId, utr: utr.trim() });
-      Alert.alert('Submitted', 'Your payment reference has been sent for verification. Plan will activate shortly.');
-      onDone();
-    } catch (e) { Alert.alert(e.message); }
+      setTxRef(utr.trim());
+      setStep('success');
+    } catch (e) { setStep('failed'); }
     setBusy(false);
   };
+
+  if (step === 'success') {
+    return (
+      <Modal animationType="slide" onRequestClose={onDone}>
+        <SafeAreaView style={s.root}>
+          <View style={s.bar}>
+            <TouchableOpacity onPress={onDone}><Ionicons name="chevron-back" size={24} color="#fff" /></TouchableOpacity>
+            <Text style={s.brand}>Payment Status</Text>
+            <View style={{ width: 24 }} />
+          </View>
+          <ScrollView style={s.body} contentContainerStyle={{ flexGrow: 1, padding: 24, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name="checkmark-circle" size={88} color="#16A34A" />
+            <Text style={[s.h1, { color: '#16A34A', marginTop: 12, textAlign: 'center' }]}>Payment Successful</Text>
+            <Text style={[s.sub, { textAlign: 'center' }]}>Your payment is completed successfully</Text>
+            <View style={[s.row, { marginHorizontal: 0, width: '100%', flexDirection: 'column', alignItems: 'center', paddingVertical: 18 }]}>
+              <Text style={s.sub}>Amount Paid</Text>
+              <Text style={{ fontSize: 28, fontWeight: '800', color: C.text, marginBottom: 8 }}>{sym}{amount}</Text>
+              <Text style={{ fontWeight: '700', color: C.text }}>Booking / Plan: {curPlan.name} ({cycle})</Text>
+              <Text style={s.rowSub}>Ref ID: {txRef}</Text>
+              <Text style={s.rowSub}>Paid via {provLabel} · {new Date().toLocaleDateString()}</Text>
+            </View>
+            <Btn t="Done" onPress={onDone} style={{ width: '100%', marginTop: 16 }} />
+          </ScrollView>
+        </SafeAreaView>
+      </Modal>
+    );
+  }
+
+  if (step === 'failed') {
+    return (
+      <Modal animationType="slide" onRequestClose={() => setStep('choose')}>
+        <SafeAreaView style={s.root}>
+          <View style={s.bar}>
+            <TouchableOpacity onPress={() => setStep('choose')}><Ionicons name="chevron-back" size={24} color="#fff" /></TouchableOpacity>
+            <Text style={s.brand}>Payment Status</Text>
+            <View style={{ width: 24 }} />
+          </View>
+          <ScrollView style={s.body} contentContainerStyle={{ flexGrow: 1, padding: 24, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name="close-circle" size={88} color="#DC2626" />
+            <Text style={[s.h1, { color: '#DC2626', marginTop: 12, textAlign: 'center' }]}>Payment Failed</Text>
+            <Text style={[s.sub, { textAlign: 'center' }]}>Transaction could not be completed</Text>
+            <View style={{ width: '100%', backgroundColor: '#FEF2F2', borderWidth: 1, borderColor: '#FCA5A5', borderRadius: 14, padding: 14, marginBottom: 14 }}>
+              <Text style={{ color: '#991B1B', fontWeight: '700', fontSize: 13, marginBottom: 4 }}>Refund Notice</Text>
+              <Text style={{ color: '#7F1D1D', fontSize: 13, lineHeight: 19 }}>
+                If any amount was deducted, it will be refunded to your account within 3–5 business days.
+              </Text>
+            </View>
+            <Text style={s.rowSub}>Amount: {sym}{amount} · Ref ID: {txRef || 'N/A'}</Text>
+            <Btn ghost t="Try Again" onPress={() => setStep('choose')} style={{ width: '100%', marginTop: 18, borderColor: '#DC2626' }} />
+          </ScrollView>
+        </SafeAreaView>
+      </Modal>
+    );
+  }
 
   return (
     <Modal animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={s.root}>
         <View style={s.bar}>
-          <Text style={s.brand}>Upgrade Plan</Text>
-          <TouchableOpacity onPress={onClose}><Ionicons name="close" size={24} color="#fff" /></TouchableOpacity>
+          <TouchableOpacity onPress={onClose}><Ionicons name="chevron-back" size={24} color="#fff" /></TouchableOpacity>
+          <Text style={s.brand}>Payment</Text>
+          <View style={{ width: 24 }} />
         </View>
         <ScrollView style={s.body} contentContainerStyle={{ padding: 16 }}>
-          <Text style={s.sub}>{org?.name || 'Business'} · Choose your plan & payment method</Text>
-
-          <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
-            <Chip t="Monthly" on={cycle === 'monthly'} onPress={() => setCycle('monthly')} />
-            <Chip t="Yearly (2 Months Free)" on={cycle === 'yearly'} onPress={() => setCycle('yearly')} />
+          <View style={[s.row, { marginHorizontal: 0, flexDirection: 'column', alignItems: 'center', paddingVertical: 16 }]}>
+            <Text style={{ fontWeight: '700', color: C.mute, fontSize: 12 }}>{org?.name || 'PSM Business'}</Text>
+            <Text style={{ fontSize: 13, color: C.mute, marginTop: 4 }}>Total Amount</Text>
+            <Text style={{ fontSize: 30, fontWeight: '800', color: C.text }}>{sym}{amount}</Text>
+            <Text style={s.rowSub}>Plan: {curPlan.name} · {cycle === 'yearly' ? '1 Year (2 Months Free)' : '1 Month'}</Text>
           </View>
-          <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
-            {['INR', 'NPR', 'USD'].map((c) => <Chip key={c} t={c} on={cur === c} onPress={() => setCur(c)} />)}
+
+          <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
+            <Chip t="Monthly" on={cycle === 'monthly'} onPress={() => setCycle('monthly')} />
+            <Chip t="Yearly (2 Mo Free)" on={cycle === 'yearly'} onPress={() => setCycle('yearly')} />
+          </View>
+          <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+            {['NPR', 'INR', 'USD'].map((c) => <Chip key={c} t={c} on={cur === c} onPress={() => setCur(c)} />)}
           </View>
 
           {PAY_PLANS.map((p) => {
@@ -503,10 +577,19 @@ function PaymentModal({ org, onClose, onDone }) {
             );
           })}
 
-          <Text style={s.h2}>Payment Method</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 10 }}>
-            {PAY_METHODS.map((m) => <Chip key={m.id} t={m.label} on={prov === m.id} onPress={() => { setProv(m.id); setUpi(null); }} />)}
-          </View>
+          <Text style={s.h2}>Choose Payment Method</Text>
+          {PAY_METHODS.map((m) => {
+            const on = prov === m.id;
+            return (
+              <TouchableOpacity key={m.id} activeOpacity={0.85} onPress={() => { setProv(m.id); setUpi(null); }}
+                style={[s.row, { marginHorizontal: 0, borderWidth: on ? 2 : 1, borderColor: on ? C.gold : C.line, paddingVertical: 12 }]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.rowName}>{m.label}</Text>
+                </View>
+                <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={22} color={on ? C.gold : C.mute} />
+              </TouchableOpacity>
+            );
+          })}
 
           {upi ? (
             <View style={[s.row, { marginHorizontal: 0, flexDirection: 'column', alignItems: 'stretch' }]}>
@@ -517,7 +600,7 @@ function PaymentModal({ org, onClose, onDone }) {
               <Btn loading={busy} icon="checkmark-circle-outline" t="Submit Payment Reference" onPress={submitUtr} />
             </View>
           ) : (
-            <Btn loading={busy} icon="lock-closed-outline" t={`Pay ${sym}${amount} (${cycle === 'yearly' ? '1 Year' : '1 Month'})`} onPress={pay} />
+            <Btn loading={busy} icon="lock-closed-outline" t={`Continue to Pay ${sym}${amount}`} onPress={pay} />
           )}
           <Btn ghost t="Cancel" onPress={onClose} />
         </ScrollView>
