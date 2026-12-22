@@ -408,10 +408,127 @@ function VaultTab() {
   );
 }
 
-/* ---------------- More: profile for everyone, business info and plan for owner, team for owner and manager ---------------- */
+const PAY_PLANS = [
+  { id: 'starter', name: 'Starter', desc: '1,000 AI chats/mo · 3 seats · Web chat & CRM', INR: 2000, NPR: 3200, USD: 25 },
+  { id: 'business', name: 'Business', tag: 'RECOMMENDED', desc: '5,000 AI chats/mo · 15 seats · Voice, WhatsApp, FB, IG', INR: 4500, NPR: 7200, USD: 55 },
+  { id: 'enterprise', name: 'Enterprise', desc: 'Unlimited chats & seats · Priority support', INR: 9000, NPR: 14400, USD: 110 },
+];
+const PAY_METHODS = [
+  { id: 'upi_manual', label: 'UPI / QR' },
+  { id: 'khalti', label: 'Khalti' },
+  { id: 'esewa', label: 'eSewa' },
+  { id: 'razorpay', label: 'Razorpay' },
+  { id: 'stripe', label: 'Card (Stripe)' },
+];
+
+function PaymentModal({ org, onClose, onDone }) {
+  const [plan, setPlan] = useState('business');
+  const [cycle, setCycle] = useState('monthly');
+  const [cur, setCur] = useState('INR');
+  const [prov, setProv] = useState('upi_manual');
+  const [busy, setBusy] = useState(false);
+  const [upi, setUpi] = useState(null);
+  const [utr, setUtr] = useState('');
+
+  const curPlan = PAY_PLANS.find((p) => p.id === plan);
+  const amount = curPlan[cur] * (cycle === 'yearly' ? 10 : 1);
+  const sym = cur === 'USD' ? '$' : cur === 'NPR' ? 'NPR ' : '₹';
+
+  const pay = async () => {
+    setBusy(true);
+    try {
+      const r = await api('/billing/checkout', 'POST', { plan, cycle, currency: cur, provider: prov });
+      if (r.checkoutUrl) {
+        await Linking.openURL(r.checkoutUrl);
+      } else if (r.upiUri) {
+        setUpi(r);
+      } else if (r.esewaUrl) {
+        await Linking.openURL(`${API_URL}/dashboard`);
+      } else if (r.demoConfirmUrl) {
+        Alert.alert('Test Checkout', `Confirm ${sym}${amount} for ${curPlan.name}?`, [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Confirm', onPress: async () => { await api('/billing/demo-confirm', 'POST', { invoiceId: r.invoiceId }); Alert.alert('Plan Activated!'); onDone(); } },
+        ]);
+      } else {
+        Alert.alert('Checkout Created', `Invoice #${r.invoiceId} created. Complete payment in your web dashboard.`);
+      }
+    } catch (e) { Alert.alert(e.message); }
+    setBusy(false);
+  };
+
+  const submitUtr = async () => {
+    if (!utr.trim()) return Alert.alert('Enter UTR / Transaction Reference');
+    setBusy(true);
+    try {
+      await api('/billing/submit-utr', 'POST', { invoiceId: upi.invoiceId, utr: utr.trim() });
+      Alert.alert('Submitted', 'Your payment reference has been sent for verification. Plan will activate shortly.');
+      onDone();
+    } catch (e) { Alert.alert(e.message); }
+    setBusy(false);
+  };
+
+  return (
+    <Modal animationType="slide" onRequestClose={onClose}>
+      <SafeAreaView style={s.root}>
+        <View style={s.bar}>
+          <Text style={s.brand}>Upgrade Plan</Text>
+          <TouchableOpacity onPress={onClose}><Ionicons name="close" size={24} color="#fff" /></TouchableOpacity>
+        </View>
+        <ScrollView style={s.body} contentContainerStyle={{ padding: 16 }}>
+          <Text style={s.sub}>{org?.name || 'Business'} · Choose your plan & payment method</Text>
+
+          <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+            <Chip t="Monthly" on={cycle === 'monthly'} onPress={() => setCycle('monthly')} />
+            <Chip t="Yearly (2 Months Free)" on={cycle === 'yearly'} onPress={() => setCycle('yearly')} />
+          </View>
+          <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
+            {['INR', 'NPR', 'USD'].map((c) => <Chip key={c} t={c} on={cur === c} onPress={() => setCur(c)} />)}
+          </View>
+
+          {PAY_PLANS.map((p) => {
+            const on = plan === p.id;
+            const pr = p[cur] * (cycle === 'yearly' ? 10 : 1);
+            return (
+              <TouchableOpacity key={p.id} activeOpacity={0.85} onPress={() => { setPlan(p.id); setUpi(null); }}
+                style={[s.row, { marginHorizontal: 0, borderWidth: on ? 2 : 1, borderColor: on ? C.gold : C.line }]}>
+                <View style={{ flex: 1 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <Text style={s.rowName}>{p.name}</Text>
+                    {p.tag && <Text style={s.badge}>{p.tag}</Text>}
+                  </View>
+                  <Text style={s.rowSub}>{p.desc}</Text>
+                </View>
+                <Text style={{ fontSize: 16, fontWeight: '800', color: C.text }}>{sym}{pr}</Text>
+              </TouchableOpacity>
+            );
+          })}
+
+          <Text style={s.h2}>Payment Method</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 10 }}>
+            {PAY_METHODS.map((m) => <Chip key={m.id} t={m.label} on={prov === m.id} onPress={() => { setProv(m.id); setUpi(null); }} />)}
+          </View>
+
+          {upi ? (
+            <View style={[s.row, { marginHorizontal: 0, flexDirection: 'column', alignItems: 'stretch' }]}>
+              <Text style={s.rowName}>Pay {sym}{upi.amount} via UPI</Text>
+              <Text style={s.rowSub}>UPI ID: {upi.upiId} · Ref: {upi.ref}</Text>
+              <Btn ghost icon="open-outline" t="Open UPI App (GPay / PhonePe)" onPress={() => Linking.openURL(upi.upiUri).catch(() => Alert.alert('No UPI app found'))} />
+              <Field style={{ marginTop: 10 }} placeholder="Enter UTR / Transaction ID after paying" value={utr} onChangeText={setUtr} />
+              <Btn loading={busy} icon="checkmark-circle-outline" t="Submit Payment Reference" onPress={submitUtr} />
+            </View>
+          ) : (
+            <Btn loading={busy} icon="lock-closed-outline" t={`Pay ${sym}${amount} (${cycle === 'yearly' ? '1 Year' : '1 Month'})`} onPress={pay} />
+          )}
+          <Btn ghost t="Cancel" onPress={onClose} />
+        </ScrollView>
+      </SafeAreaView>
+    </Modal>
+  );
+}
 function MoreTab({ me, refresh, onSignOut }) {
   const owner = me.role === 'owner';
   const lead = me.role === 'owner' || me.role === 'manager';
+  const [payOpen, setPayOpen] = useState(false);
   const [info, setInfo] = useState('');
   const [team, setTeam] = useState([]);
   const [u, setU] = useState({ username: '', password: '', name: '', role: 'worker' });
@@ -453,12 +570,8 @@ function MoreTab({ me, refresh, onSignOut }) {
               <Text style={s.rowSub}>{f.roles.length > 1 ? 'team roles, ' : ''}{f.channels ? 'WhatsApp, Messenger, Instagram, ' : ''}{f.comments ? 'comment replies, ' : ''}{f.leadCapture ? 'contact capture, ' : ''}{f.chatSearch ? 'chat search, ' : ''}{f.crawl ? 'whole-site reading' : 'single pages only'}</Text>
             </View>
           </View>
-          <Btn ghost t="Upgrade / Change plan" onPress={() => Alert.alert('Choose Plan', 'Select a plan to upgrade:', [
-            { text: 'Starter (₹2,000/mo)', onPress: () => upgradePlan('starter') },
-            { text: 'Business (₹4,500/mo)', onPress: () => upgradePlan('business') },
-            { text: 'Open Web Billing', onPress: () => Linking.openURL(UPGRADE_URL) },
-            { text: 'Cancel', style: 'cancel' },
-          ])} />
+          <Btn ghost t="Upgrade / Change plan" onPress={() => setPayOpen(true)} />
+          {payOpen && <PaymentModal org={me.org} onClose={() => setPayOpen(false)} onDone={() => { setPayOpen(false); refresh(); }} />}
 
           <Text style={s.h2}>Business info</Text>
           <Text style={s.sub}>Name, services, prices, hours, location, how to book. The assistant answers your clients from this and from your vault.</Text>
