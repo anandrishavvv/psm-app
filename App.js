@@ -39,12 +39,31 @@ function AppInner() {
   const refresh = useCallback(async () => {
     const p = await api('/me');
     setMe(p);
+    AsyncStorage.setItem('cached_me', JSON.stringify(p)).catch(() => {});
     return p;
   }, []);
 
   useEffect(() => {
-    AsyncStorage.getItem('token').then(async (t) => {
-      if (t) { setToken(t); try { await refresh(); } catch { setToken(null); await AsyncStorage.removeItem('token'); } }
+    // Wake up server in background without blocking UI
+    fetch(API_URL + '/').catch(() => {});
+    AsyncStorage.multiGet(['token', 'cached_me']).then(async (pairs) => {
+      const t = pairs[0][1];
+      const cached = pairs[1][1];
+      if (t) {
+        setToken(t);
+        if (cached) {
+          try { setMe(JSON.parse(cached)); setBooting(false); } catch {}
+        }
+        try {
+          await refresh();
+        } catch (e) {
+          if (e.status === 401) {
+            setToken(null);
+            setMe(null);
+            await AsyncStorage.multiRemove(['token', 'cached_me']);
+          }
+        }
+      }
       setBooting(false);
     });
   }, []);
@@ -58,7 +77,7 @@ function AppInner() {
   const signOut = async () => {
     const wasDemo = isDemo();
     exitDemo();
-    if (!wasDemo) { setToken(null); await AsyncStorage.removeItem('token'); }
+    if (!wasDemo) { setToken(null); await AsyncStorage.multiRemove(['token', 'cached_me']); }
     setMe(null); setAuthMode('start');
   };
   const enterDemo = async (kind) => { startDemo(kind); await refresh(); };
